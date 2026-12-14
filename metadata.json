@@ -1,0 +1,6 @@
+{
+  "name": "GlassNote",
+  "description": "Minimal dark-glass to-do list app and resizable home screen widget with customizable sticky-note accent themes, in-widget collapse/expand toggle, and instant quick-add.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
