@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -44,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -167,60 +170,63 @@ fun LiveWidgetPreviewCard(
                 }
             } else {
                 previewTasks.take(3).forEachIndexed { index, task ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(shape)
-                            .background(animatedFill)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        animatedAccent.copy(alpha = 0.14f),
-                                        Color.Transparent,
+                    key(task.id) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(shape)
+                                .background(animatedFill)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            animatedAccent.copy(alpha = 0.14f),
+                                            Color.Transparent,
+                                        )
                                     )
                                 )
-                            )
-                            .border(width = 1.5.dp, color = animatedBorder, shape = shape)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .clickable { onToggleTask(task.id) },
-                            contentAlignment = Alignment.Center,
+                                .border(width = 1.5.dp, color = animatedBorder, shape = shape)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            AnimatedGlassCheckbox(
-                                checked = task.isCompleted,
-                                accentColor = animatedAccent,
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onToggleTask(task.id) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AnimatedGlassCheckbox(
+                                    checked = task.isCompleted,
+                                    accentColor = animatedAccent,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = task.title,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    textDecoration = if (task.isCompleted) {
+                                        TextDecoration.LineThrough
+                                    } else {
+                                        TextDecoration.None
+                                    }
+                                ),
+                                color = if (task.isCompleted) TextMuted else TextPrimary,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { onEditTask(task.id) }
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(start = 2.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                             )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = task.title,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                textDecoration = if (task.isCompleted) {
-                                    TextDecoration.LineThrough
-                                } else {
-                                    TextDecoration.None
-                                }
-                            ),
-                            color = if (task.isCompleted) TextMuted else TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onEditTask(task.id) }
-                                .padding(end = 6.dp, top = 6.dp, bottom = 6.dp),
-                        )
-                        if (index == 0) {
-                            PreviewActionButtons(
-                                isMinimized = true,
-                                animatedAccent = animatedAccent,
-                                onToggleMinimized = onToggleMinimized,
-                                onQuickAddClick = onQuickAddClick,
-                            )
+                            if (index == 0) {
+                                PreviewActionButtons(
+                                    isMinimized = true,
+                                    animatedAccent = animatedAccent,
+                                    onToggleMinimized = onToggleMinimized,
+                                    onQuickAddClick = onQuickAddClick,
+                                )
+                            }
                         }
                     }
                 }
@@ -259,47 +265,73 @@ fun LiveWidgetPreviewCard(
             )
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
-        // Preview Header Bar
+        // Productive Preview Header Bar (matches expanded widget)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .height(26.dp)
-                    .clip(CircleShape)
-                    .background(animatedAccent),
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(
+            Row(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(end = 8.dp),
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0x14FFFFFF))
+                    .border(0.75.dp, animatedBorder.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                    .clickable(onClick = onQuickAddClick)
+                    .padding(horizontal = 12.dp)
+                    .testTag("preview_quick_add_button"),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = stringResource(R.string.cd_add_task),
+                    tint = animatedAccent,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Widget Preview",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
+                    text = "Add a task…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = if (activeCount == 0) "ALL CLEAR" else "$activeCount LEFT",
                     style = MaterialTheme.typography.labelSmall,
                     color = animatedAccent,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            PreviewActionButtons(
-                isMinimized = false,
-                animatedAccent = animatedAccent,
-                onToggleMinimized = onToggleMinimized,
-                onQuickAddClick = onQuickAddClick,
-            )
+            Spacer(modifier = Modifier.width(6.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onToggleMinimized)
+                    .testTag("preview_minimize_toggle"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Color(0x1CFFFFFF))
+                        .border(0.75.dp, Color(0x28FFFFFF), RoundedCornerShape(11.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ExpandLess,
+                        contentDescription = stringResource(R.string.cd_minimize_widget),
+                        tint = TextPrimary,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
         }
 
         // Expanded Widget Body
@@ -326,44 +358,47 @@ fun LiveWidgetPreviewCard(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         previewTasks.take(3).forEach { task ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0x12FFFFFF))
-                                    .border(0.75.dp, Color(0x1FFFFFFF), RoundedCornerShape(14.dp))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
+                            key(task.id) {
+                                Row(
                                     modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .clickable { onToggleTask(task.id) },
-                                    contentAlignment = Alignment.Center,
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color(0x12FFFFFF))
+                                        .border(0.75.dp, Color(0x1FFFFFFF), RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    AnimatedGlassCheckbox(
-                                        checked = task.isCompleted,
-                                        accentColor = animatedAccent,
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .clickable { onToggleTask(task.id) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        AnimatedGlassCheckbox(
+                                            checked = task.isCompleted,
+                                            accentColor = animatedAccent,
+                                        )
+                                    }
+                                    Text(
+                                        text = task.title,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            textDecoration = if (task.isCompleted) {
+                                                TextDecoration.LineThrough
+                                            } else {
+                                                TextDecoration.None
+                                            }
+                                        ),
+                                        color = if (task.isCompleted) TextMuted else TextPrimary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { onEditTask(task.id) }
+                                            .horizontalScroll(rememberScrollState())
+                                            .padding(vertical = 8.dp, horizontal = 4.dp),
                                     )
                                 }
-                                Text(
-                                    text = task.title,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        textDecoration = if (task.isCompleted) {
-                                            TextDecoration.LineThrough
-                                        } else {
-                                            TextDecoration.None
-                                        }
-                                    ),
-                                    color = if (task.isCompleted) TextMuted else TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable { onEditTask(task.id) }
-                                        .padding(vertical = 8.dp, horizontal = 4.dp),
-                                )
                             }
                         }
                         if (previewTasks.size > 3) {
@@ -555,11 +590,12 @@ fun TaskItemCard(
                 textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
             ),
             color = textColor,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier
                 .weight(1f)
-                .padding(vertical = 8.dp, horizontal = 2.dp),
+                .horizontalScroll(rememberScrollState())
+                .padding(vertical = 8.dp, horizontal = 4.dp),
         )
         IconButton(
             onClick = onEdit,
