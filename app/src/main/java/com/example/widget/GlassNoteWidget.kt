@@ -105,9 +105,9 @@ private fun GlassNoteWidgetContent(
     if (renderMinimized) {
         MinimizedGlassWidgetBar(
             theme = theme,
+            tasks = visibleTasks,
             activeCount = activeCount,
             isManuallyMinimized = preferences.isWidgetMinimized,
-            isNarrow = size.width < 200.dp,
         )
     } else {
         ExpandedGlassWidgetCard(
@@ -123,12 +123,16 @@ private fun GlassNoteWidgetContent(
 @Composable
 private fun MinimizedGlassWidgetBar(
     theme: GlassThemePreset,
+    tasks: List<TodoTaskEntity>,
     activeCount: Int,
     isManuallyMinimized: Boolean,
-    isNarrow: Boolean,
 ) {
     val primaryText = ColorProvider(Color(0xFFF8FAFC))
+    val doneText = ColorProvider(Color(0xFF7D899C))
+    val mutedText = ColorProvider(Color(0xFF94A3B8))
     val accentProvider = ColorProvider(theme.accentColor)
+
+    val focusTask = tasks.firstOrNull { !it.isCompleted } ?: tasks.firstOrNull()
 
     Box(
         modifier = GlanceModifier.fillMaxSize(),
@@ -139,42 +143,116 @@ private fun MinimizedGlassWidgetBar(
                 .fillMaxWidth()
                 .height(62.dp)
                 .background(ImageProvider(theme.widgetBackgroundRes))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = GlanceModifier
-                    .width(4.dp)
-                    .height(24.dp)
-                    .background(theme.accentColor)
-                    .cornerRadius(2.dp),
-                content = {},
-            )
-            Spacer(modifier = GlanceModifier.width(10.dp))
+            if (focusTask != null) {
+                val checkTint = if (focusTask.isCompleted) {
+                    accentProvider
+                } else {
+                    ColorProvider(Color(0xCC94A3B8))
+                }
 
-            Column(
-                modifier = GlanceModifier
-                    .defaultWeight()
-                    .clickable(actionRunCallback<ToggleMinimizeWidgetAction>()),
-            ) {
-                Text(
-                    text = if (isNarrow) "Notes" else "GlassNote",
-                    style = TextStyle(
-                        color = primaryText,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    maxLines = 1,
+                // Direct strike-off checkbox inside minimized bar
+                Box(
+                    modifier = GlanceModifier
+                        .size(38.dp)
+                        .clickable(
+                            actionRunCallback<ToggleTaskAction>(
+                                actionParametersOf(ToggleTaskAction.KEY_TASK_ID to focusTask.id)
+                            )
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        provider = ImageProvider(
+                            if (focusTask.isCompleted) R.drawable.ic_widget_check_on
+                            else R.drawable.ic_widget_check_off
+                        ),
+                        contentDescription = "Toggle task completion",
+                        modifier = GlanceModifier.size(20.dp),
+                        colorFilter = ColorFilter.tint(checkTint),
+                    )
+                }
+
+                Spacer(modifier = GlanceModifier.width(4.dp))
+
+                // Task title (tap to edit directly from minimized bar)
+                Column(
+                    modifier = GlanceModifier
+                        .defaultWeight()
+                        .clickable(
+                            actionStartActivity<QuickAddActivity>(
+                                actionParametersOf(QuickAddActivity.KEY_TASK_ID to focusTask.id)
+                            )
+                        ),
+                ) {
+                    Text(
+                        text = focusTask.title,
+                        style = TextStyle(
+                            color = if (focusTask.isCompleted) doneText else primaryText,
+                            fontSize = 14.sp,
+                            fontWeight = if (focusTask.isCompleted) FontWeight.Normal else FontWeight.Medium,
+                            textDecoration = if (focusTask.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                        ),
+                        maxLines = 1,
+                    )
+                    if (activeCount > 1) {
+                        Text(
+                            text = "+${activeCount - 1} more",
+                            style = TextStyle(
+                                color = accentProvider,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                        )
+                    } else if (activeCount == 0) {
+                        Text(
+                            text = "All clear",
+                            style = TextStyle(
+                                color = accentProvider,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            } else {
+                Spacer(modifier = GlanceModifier.width(4.dp))
+                Box(
+                    modifier = GlanceModifier
+                        .width(4.dp)
+                        .height(22.dp)
+                        .background(theme.accentColor)
+                        .cornerRadius(2.dp),
+                    content = {},
                 )
-                Text(
-                    text = if (activeCount == 0) "All clear" else "$activeCount left",
-                    style = TextStyle(
-                        color = accentProvider,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    maxLines = 1,
-                )
+                Spacer(modifier = GlanceModifier.width(10.dp))
+                Column(
+                    modifier = GlanceModifier
+                        .defaultWeight()
+                        .clickable(actionStartActivity<QuickAddActivity>()),
+                ) {
+                    Text(
+                        text = "No tasks yet",
+                        style = TextStyle(
+                            color = primaryText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "Tap + to add",
+                        style = TextStyle(
+                            color = mutedText,
+                            fontSize = 11.sp,
+                        ),
+                        maxLines = 1,
+                    )
+                }
             }
 
             Spacer(modifier = GlanceModifier.width(8.dp))

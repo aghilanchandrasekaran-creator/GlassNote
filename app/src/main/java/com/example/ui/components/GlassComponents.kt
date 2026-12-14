@@ -124,39 +124,86 @@ fun LiveWidgetPreviewCard(
             )
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
-        // Preview Header Bar
+        // Preview Header Bar (shows top task + checkbox when minimized)
+        val focusTask = previewTasks.firstOrNull { !it.isCompleted } ?: previewTasks.firstOrNull()
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .height(26.dp)
-                    .clip(CircleShape)
-                    .background(animatedAccent),
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp),
-            ) {
-                Text(
-                    text = "Widget Preview",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            if (isMinimized && focusTask != null) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable { onToggleTask(focusTask.id) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AnimatedGlassCheckbox(
+                        checked = focusTask.isCompleted,
+                        accentColor = animatedAccent,
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onEditTask(focusTask.id) }
+                        .padding(end = 8.dp),
+                ) {
+                    Text(
+                        text = focusTask.title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            textDecoration = if (focusTask.isCompleted) {
+                                TextDecoration.LineThrough
+                            } else {
+                                TextDecoration.None
+                            }
+                        ),
+                        color = if (focusTask.isCompleted) TextMuted else TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (activeCount > 1 || activeCount == 0) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = if (activeCount == 0) "ALL CLEAR" else "+${activeCount - 1} MORE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = animatedAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(26.dp)
+                        .clip(CircleShape)
+                        .background(animatedAccent),
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = if (activeCount == 0) "ALL CLEAR" else "$activeCount LEFT",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = animatedAccent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
+                ) {
+                    Text(
+                        text = if (isMinimized) "No tasks yet" else "Widget Preview",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (isMinimized) "TAP + TO ADD" else if (activeCount == 0) "ALL CLEAR" else "$activeCount LEFT",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = animatedAccent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
             // Minimize / Maximize toggle button

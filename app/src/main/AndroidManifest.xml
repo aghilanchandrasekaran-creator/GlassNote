@@ -27,9 +27,12 @@
             android:name=".ui.quickadd.QuickAddActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleTop"
+            android:finishOnTaskLaunch="true"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:taskAffinity=".quickadd"
             android:theme="@style/Theme.GlassNote.QuickAddOverlay"
-            android:windowSoftInputMode="stateVisible|adjustResize" />
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
 
         <receiver
             android:name=".widget.GlassNoteWidgetReceiver"
