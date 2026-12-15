@@ -74,6 +74,10 @@ import com.example.R
 import com.example.data.local.WidgetPreferences
 import com.example.data.repository.TaskRepository
 import com.example.model.GlassThemePreset
+import com.example.model.StrikeoutStyle
+import com.example.model.TaskTag
+import com.example.model.WidgetCornerStyle
+import com.example.ui.components.TaskTagSelectorRow
 import com.example.ui.theme.DangerRose
 import com.example.ui.theme.GlassNoteTheme
 import com.example.ui.theme.TextMuted
@@ -103,6 +107,7 @@ class QuickAddActivity : ComponentActivity() {
 
             var initialTitle by remember(editTaskId) { mutableStateOf("") }
             var initialCompleted by remember(editTaskId) { mutableStateOf(false) }
+            var initialTag by remember(editTaskId) { mutableStateOf(TaskTag.NONE) }
             var loaded by remember(editTaskId) { mutableStateOf(editTaskId <= 0L) }
 
             LaunchedEffect(editTaskId) {
@@ -111,11 +116,13 @@ class QuickAddActivity : ComponentActivity() {
                     if (existing != null) {
                         initialTitle = existing.title
                         initialCompleted = existing.isCompleted
+                        initialTag = existing.tag
                     }
                     loaded = true
                 } else {
                     initialTitle = ""
                     initialCompleted = false
+                    initialTag = TaskTag.NONE
                     loaded = true
                 }
             }
@@ -126,13 +133,15 @@ class QuickAddActivity : ComponentActivity() {
                         isEditMode = editTaskId > 0L,
                         initialTitle = initialTitle,
                         initialCompleted = initialCompleted,
+                        initialTag = initialTag,
                         activePreset = prefs.themePreset,
-                        onSubmitTask = { title, isCompleted ->
+                        cornerStyle = prefs.expandedCornerStyle,
+                        onSubmitTask = { title, isCompleted, tag ->
                             scope.launch {
                                 if (editTaskId > 0L) {
-                                    repository.updateTask(editTaskId, title, isCompleted)
+                                    repository.updateTask(editTaskId, title, isCompleted, tag)
                                     finishOverlay()
-                                } else if (repository.addTask(title)) {
+                                } else if (repository.addTask(title, tag)) {
                                     finishOverlay()
                                 }
                             }
@@ -182,8 +191,10 @@ private fun HomeScreenFloatingBar(
     isEditMode: Boolean,
     initialTitle: String,
     initialCompleted: Boolean,
+    initialTag: TaskTag,
     activePreset: GlassThemePreset,
-    onSubmitTask: (String, Boolean) -> Unit,
+    cornerStyle: WidgetCornerStyle,
+    onSubmitTask: (String, Boolean, TaskTag) -> Unit,
     onDeleteTask: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -197,6 +208,9 @@ private fun HomeScreenFloatingBar(
     }
     var isCompleted by remember(initialCompleted, isEditMode) {
         mutableStateOf(initialCompleted)
+    }
+    var selectedTag by remember(initialTag, isEditMode) {
+        mutableStateOf(initialTag)
     }
     var entered by remember { mutableStateOf(false) }
 
@@ -228,6 +242,10 @@ private fun HomeScreenFloatingBar(
         targetValue = activePreset.glassFillColor.copy(alpha = 0.94f),
         label = "quick_add_glass",
     )
+    val activeTagColor by animateColorAsState(
+        targetValue = if (selectedTag != TaskTag.NONE) selectedTag.color else animatedAccent,
+        label = "quick_add_tag_color",
+    )
 
     LaunchedEffect(Unit) {
         entered = true
@@ -250,7 +268,7 @@ private fun HomeScreenFloatingBar(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        val shape = RoundedCornerShape(22.dp)
+        val shape = RoundedCornerShape(cornerStyle.outerCornerDp.coerceIn(8.dp, 24.dp))
         Column(
             modifier = Modifier
                 .widthIn(max = 560.dp)
@@ -269,7 +287,7 @@ private fun HomeScreenFloatingBar(
                         )
                     )
                 )
-                .border(width = 1.5.dp, color = animatedBorder, shape = shape)
+                .border(width = 1.4.dp, color = animatedBorder, shape = shape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -319,7 +337,7 @@ private fun HomeScreenFloatingBar(
                         IconButton(
                             onClick = onDeleteTask,
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .testTag("quick_edit_delete_button"),
                         ) {
                             Icon(
@@ -332,7 +350,7 @@ private fun HomeScreenFloatingBar(
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .testTag("quick_add_close_button"),
                         ) {
                             Icon(
@@ -346,6 +364,13 @@ private fun HomeScreenFloatingBar(
                 }
             }
 
+            TaskTagSelectorRow(
+                selectedTag = selectedTag,
+                onSelectTag = { selectedTag = it },
+                testTagPrefix = "quick_add_tag",
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+
             // Compact inline-style glass input bar floating right above keyboard
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -356,7 +381,7 @@ private fun HomeScreenFloatingBar(
                         .width(4.dp)
                         .height(22.dp)
                         .clip(CircleShape)
-                        .background(animatedAccent),
+                        .background(activeTagColor),
                 )
                 Spacer(modifier = Modifier.width(12.dp))
 
@@ -376,7 +401,7 @@ private fun HomeScreenFloatingBar(
                         value = fieldValue,
                         onValueChange = { fieldValue = it },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary),
-                        cursorBrush = SolidColor(animatedAccent),
+                        cursorBrush = SolidColor(activeTagColor),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Sentences,
@@ -385,7 +410,7 @@ private fun HomeScreenFloatingBar(
                         keyboardActions = KeyboardActions(
                             onDone = {
                                 if (fieldValue.text.isNotBlank()) {
-                                    onSubmitTask(fieldValue.text, isCompleted)
+                                    onSubmitTask(fieldValue.text, isCompleted, selectedTag)
                                 }
                             },
                         ),
@@ -407,7 +432,7 @@ private fun HomeScreenFloatingBar(
                             if (canSubmit) animatedAccent else animatedAccent.copy(alpha = 0.22f)
                         )
                         .clickable(enabled = canSubmit) {
-                            onSubmitTask(fieldValue.text, isCompleted)
+                            onSubmitTask(fieldValue.text, isCompleted, selectedTag)
                         }
                         .testTag("quick_add_submit_button"),
                     contentAlignment = Alignment.Center,

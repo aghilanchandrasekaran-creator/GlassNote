@@ -23,8 +23,11 @@ interface TodoTaskDao {
     @Query("UPDATE todo_tasks SET isCompleted = :isCompleted WHERE id = :taskId")
     suspend fun setTaskCompleted(taskId: Long, isCompleted: Boolean)
 
-    @Query("UPDATE todo_tasks SET title = :title, isCompleted = :isCompleted WHERE id = :taskId")
-    suspend fun updateTask(taskId: Long, title: String, isCompleted: Boolean)
+    @Query("UPDATE todo_tasks SET title = :title, isCompleted = :isCompleted, tagId = :tagId WHERE id = :taskId")
+    suspend fun updateTask(taskId: Long, title: String, isCompleted: Boolean, tagId: String)
+
+    @Query("UPDATE todo_tasks SET tagId = :tagId WHERE id = :taskId")
+    suspend fun updateTaskTag(taskId: Long, tagId: String)
 
     @Query("DELETE FROM todo_tasks WHERE id = :taskId")
     suspend fun deleteTaskById(taskId: Long)

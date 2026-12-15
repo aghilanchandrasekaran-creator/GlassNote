@@ -2,7 +2,69 @@ package com.example.model
 
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.example.R
+
+enum class WidgetCornerStyle(
+    val id: String,
+    val displayName: String,
+    val outerCornerDp: Dp,
+    val innerCornerDp: Dp,
+) {
+    SHARP(
+        id = "sharp",
+        displayName = "Sharp",
+        outerCornerDp = 4.dp,
+        innerCornerDp = 3.dp,
+    ),
+    CRISP(
+        id = "crisp",
+        displayName = "Crisp",
+        outerCornerDp = 11.dp,
+        innerCornerDp = 8.dp,
+    ),
+    SOFT(
+        id = "soft",
+        displayName = "Soft",
+        outerCornerDp = 18.dp,
+        innerCornerDp = 13.dp,
+    ),
+    ROUND(
+        id = "round",
+        displayName = "Round",
+        outerCornerDp = 26.dp,
+        innerCornerDp = 17.dp,
+    );
+
+    companion object {
+        fun fromId(id: String?): WidgetCornerStyle =
+            entries.firstOrNull { it.id == id } ?: ROUND
+    }
+}
+
+enum class StrikeoutStyle(
+    val id: String,
+    val displayName: String,
+) {
+    REGULAR(
+        id = "regular",
+        displayName = "Regular",
+    ),
+    SQUIGGLY(
+        id = "squiggly",
+        displayName = "Squiggly",
+    ),
+    ZIGZAG(
+        id = "zigzag",
+        displayName = "Zig-Zag",
+    );
+
+    companion object {
+        fun fromId(id: String?): StrikeoutStyle =
+            entries.firstOrNull { it.id == id } ?: REGULAR
+    }
+}
 
 enum class GlassThemePreset(
     val id: String,
@@ -12,7 +74,11 @@ enum class GlassThemePreset(
     val borderColor: Color,
     val glassFillColor: Color,
     val badgeTextColor: Color,
-    @DrawableRes val widgetBackgroundRes: Int,
+    val launcherAliasClassName: String,
+    @DrawableRes private val bgSharpRes: Int,
+    @DrawableRes private val bgCrispRes: Int,
+    @DrawableRes private val bgSoftRes: Int,
+    @DrawableRes private val bgRoundRes: Int,
 ) {
     AMBER_STICKY(
         id = "amber_sticky",
@@ -20,9 +86,13 @@ enum class GlassThemePreset(
         accentColor = Color(0xFFFACC15),
         accentGlowColor = Color(0x33FACC15),
         borderColor = Color(0x99FACC15),
-        glassFillColor = Color(0xCC15140F),
+        glassFillColor = Color(0xFF0E131B),
         badgeTextColor = Color(0xFF1A1604),
-        widgetBackgroundRes = R.drawable.widget_bg_amber,
+        launcherAliasClassName = "com.example.LauncherAmberSticky",
+        bgSharpRes = R.drawable.widget_bg_amber_sharp,
+        bgCrispRes = R.drawable.widget_bg_amber_crisp,
+        bgSoftRes = R.drawable.widget_bg_amber_soft,
+        bgRoundRes = R.drawable.widget_bg_amber_round,
     ),
     OBSIDIAN(
         id = "obsidian",
@@ -30,9 +100,13 @@ enum class GlassThemePreset(
         accentColor = Color(0xFFE2E8F0),
         accentGlowColor = Color(0x24E2E8F0),
         borderColor = Color(0x66CBD5E1),
-        glassFillColor = Color(0xCC101319),
+        glassFillColor = Color(0xFF0E131B),
         badgeTextColor = Color(0xFF0B0E14),
-        widgetBackgroundRes = R.drawable.widget_bg_obsidian,
+        launcherAliasClassName = "com.example.LauncherObsidian",
+        bgSharpRes = R.drawable.widget_bg_obsidian_sharp,
+        bgCrispRes = R.drawable.widget_bg_obsidian_crisp,
+        bgSoftRes = R.drawable.widget_bg_obsidian_soft,
+        bgRoundRes = R.drawable.widget_bg_obsidian_round,
     ),
     SAGE_MINT(
         id = "sage_mint",
@@ -40,9 +114,13 @@ enum class GlassThemePreset(
         accentColor = Color(0xFF34D399),
         accentGlowColor = Color(0x2E34D399),
         borderColor = Color(0x8C34D399),
-        glassFillColor = Color(0xCC0E1614),
+        glassFillColor = Color(0xFF0E131B),
         badgeTextColor = Color(0xFF041A12),
-        widgetBackgroundRes = R.drawable.widget_bg_mint,
+        launcherAliasClassName = "com.example.LauncherSageMint",
+        bgSharpRes = R.drawable.widget_bg_mint_sharp,
+        bgCrispRes = R.drawable.widget_bg_mint_crisp,
+        bgSoftRes = R.drawable.widget_bg_mint_soft,
+        bgRoundRes = R.drawable.widget_bg_mint_round,
     ),
     LAVENDER(
         id = "lavender",
@@ -50,9 +128,13 @@ enum class GlassThemePreset(
         accentColor = Color(0xFFA78BFA),
         accentGlowColor = Color(0x2EA78BFA),
         borderColor = Color(0x8CA78BFA),
-        glassFillColor = Color(0xCC14111D),
+        glassFillColor = Color(0xFF0E131B),
         badgeTextColor = Color(0xFF120926),
-        widgetBackgroundRes = R.drawable.widget_bg_lavender,
+        launcherAliasClassName = "com.example.LauncherLavender",
+        bgSharpRes = R.drawable.widget_bg_lavender_sharp,
+        bgCrispRes = R.drawable.widget_bg_lavender_crisp,
+        bgSoftRes = R.drawable.widget_bg_lavender_soft,
+        bgRoundRes = R.drawable.widget_bg_lavender_round,
     ),
     CORAL_BLUSH(
         id = "coral_blush",
@@ -60,9 +142,13 @@ enum class GlassThemePreset(
         accentColor = Color(0xFFFB7185),
         accentGlowColor = Color(0x2EFB7185),
         borderColor = Color(0x8CFB7185),
-        glassFillColor = Color(0xCC181014),
+        glassFillColor = Color(0xFF0E131B),
         badgeTextColor = Color(0xFF26060D),
-        widgetBackgroundRes = R.drawable.widget_bg_coral,
+        launcherAliasClassName = "com.example.LauncherCoralNote",
+        bgSharpRes = R.drawable.widget_bg_coral_sharp,
+        bgCrispRes = R.drawable.widget_bg_coral_crisp,
+        bgSoftRes = R.drawable.widget_bg_coral_soft,
+        bgRoundRes = R.drawable.widget_bg_coral_round,
     ),
     SKY_FROST(
         id = "sky_frost",
@@ -70,13 +156,162 @@ enum class GlassThemePreset(
         accentColor = Color(0xFF38BDF8),
         accentGlowColor = Color(0x2E38BDF8),
         borderColor = Color(0x8C38BDF8),
-        glassFillColor = Color(0xCC0E141C),
+        glassFillColor = Color(0xFF0E131B),
         badgeTextColor = Color(0xFF041724),
-        widgetBackgroundRes = R.drawable.widget_bg_sky,
+        launcherAliasClassName = "com.example.LauncherSkyFrost",
+        bgSharpRes = R.drawable.widget_bg_sky_sharp,
+        bgCrispRes = R.drawable.widget_bg_sky_crisp,
+        bgSoftRes = R.drawable.widget_bg_sky_soft,
+        bgRoundRes = R.drawable.widget_bg_sky_round,
+    ),
+    CRIMSON_EMBER(
+        id = "crimson_ember",
+        displayName = "Crimson",
+        accentColor = Color(0xFFEF4444),
+        accentGlowColor = Color(0x33EF4444),
+        borderColor = Color(0x99EF4444),
+        glassFillColor = Color(0xFF0E131B),
+        badgeTextColor = Color(0xFF280505),
+        launcherAliasClassName = "com.example.LauncherCrimson",
+        bgSharpRes = R.drawable.widget_bg_crimson_sharp,
+        bgCrispRes = R.drawable.widget_bg_crimson_crisp,
+        bgSoftRes = R.drawable.widget_bg_crimson_soft,
+        bgRoundRes = R.drawable.widget_bg_crimson_round,
+    ),
+    TANGERINE(
+        id = "tangerine",
+        displayName = "Tangerine",
+        accentColor = Color(0xFFFB923C),
+        accentGlowColor = Color(0x33FB923C),
+        borderColor = Color(0x99FB923C),
+        glassFillColor = Color(0xFF0E131B),
+        badgeTextColor = Color(0xFF261103),
+        launcherAliasClassName = "com.example.LauncherTangerine",
+        bgSharpRes = R.drawable.widget_bg_tangerine_sharp,
+        bgCrispRes = R.drawable.widget_bg_tangerine_crisp,
+        bgSoftRes = R.drawable.widget_bg_tangerine_soft,
+        bgRoundRes = R.drawable.widget_bg_tangerine_round,
+    ),
+    AQUA_TEAL(
+        id = "aqua_teal",
+        displayName = "Aqua Teal",
+        accentColor = Color(0xFF2DD4BF),
+        accentGlowColor = Color(0x2E2DD4BF),
+        borderColor = Color(0x992DD4BF),
+        glassFillColor = Color(0xFF0E131B),
+        badgeTextColor = Color(0xFF031A18),
+        launcherAliasClassName = "com.example.LauncherAquaTeal",
+        bgSharpRes = R.drawable.widget_bg_teal_sharp,
+        bgCrispRes = R.drawable.widget_bg_teal_crisp,
+        bgSoftRes = R.drawable.widget_bg_teal_soft,
+        bgRoundRes = R.drawable.widget_bg_teal_round,
+    ),
+    ORCHID_PINK(
+        id = "orchid_pink",
+        displayName = "Orchid",
+        accentColor = Color(0xFFF472B6),
+        accentGlowColor = Color(0x2EF472B6),
+        borderColor = Color(0x99F472B6),
+        glassFillColor = Color(0xFF0E131B),
+        badgeTextColor = Color(0xFF260517),
+        launcherAliasClassName = "com.example.LauncherOrchid",
+        bgSharpRes = R.drawable.widget_bg_orchid_sharp,
+        bgCrispRes = R.drawable.widget_bg_orchid_crisp,
+        bgSoftRes = R.drawable.widget_bg_orchid_soft,
+        bgRoundRes = R.drawable.widget_bg_orchid_round,
     );
+
+    @DrawableRes
+    fun widgetFrameRes(cornerStyle: WidgetCornerStyle): Int = when (cornerStyle) {
+        WidgetCornerStyle.SHARP -> bgSharpRes
+        WidgetCornerStyle.CRISP -> bgCrispRes
+        WidgetCornerStyle.SOFT -> bgSoftRes
+        WidgetCornerStyle.ROUND -> bgRoundRes
+    }
 
     companion object {
         fun fromId(id: String?): GlassThemePreset =
             entries.firstOrNull { it.id == id } ?: AMBER_STICKY
+
+        @DrawableRes
+        fun widgetFillRes(
+            cornerStyle: WidgetCornerStyle,
+            transparencyPercent: Int,
+        ): Int {
+            val step = ((transparencyPercent.coerceIn(0, 100) + 5) / 10) * 10
+            return when (cornerStyle) {
+                WidgetCornerStyle.SHARP -> when (step) {
+                    0 -> R.drawable.widget_fill_sharp_t0
+                    10 -> R.drawable.widget_fill_sharp_t10
+                    20 -> R.drawable.widget_fill_sharp_t20
+                    30 -> R.drawable.widget_fill_sharp_t30
+                    40 -> R.drawable.widget_fill_sharp_t40
+                    50 -> R.drawable.widget_fill_sharp_t50
+                    60 -> R.drawable.widget_fill_sharp_t60
+                    70 -> R.drawable.widget_fill_sharp_t70
+                    80 -> R.drawable.widget_fill_sharp_t80
+                    90 -> R.drawable.widget_fill_sharp_t90
+                    else -> R.drawable.widget_fill_sharp_t100
+                }
+                WidgetCornerStyle.CRISP -> when (step) {
+                    0 -> R.drawable.widget_fill_crisp_t0
+                    10 -> R.drawable.widget_fill_crisp_t10
+                    20 -> R.drawable.widget_fill_crisp_t20
+                    30 -> R.drawable.widget_fill_crisp_t30
+                    40 -> R.drawable.widget_fill_crisp_t40
+                    50 -> R.drawable.widget_fill_crisp_t50
+                    60 -> R.drawable.widget_fill_crisp_t60
+                    70 -> R.drawable.widget_fill_crisp_t70
+                    80 -> R.drawable.widget_fill_crisp_t80
+                    90 -> R.drawable.widget_fill_crisp_t90
+                    else -> R.drawable.widget_fill_crisp_t100
+                }
+                WidgetCornerStyle.SOFT -> when (step) {
+                    0 -> R.drawable.widget_fill_soft_t0
+                    10 -> R.drawable.widget_fill_soft_t10
+                    20 -> R.drawable.widget_fill_soft_t20
+                    30 -> R.drawable.widget_fill_soft_t30
+                    40 -> R.drawable.widget_fill_soft_t40
+                    50 -> R.drawable.widget_fill_soft_t50
+                    60 -> R.drawable.widget_fill_soft_t60
+                    70 -> R.drawable.widget_fill_soft_t70
+                    80 -> R.drawable.widget_fill_soft_t80
+                    90 -> R.drawable.widget_fill_soft_t90
+                    else -> R.drawable.widget_fill_soft_t100
+                }
+                WidgetCornerStyle.ROUND -> when (step) {
+                    0 -> R.drawable.widget_fill_round_t0
+                    10 -> R.drawable.widget_fill_round_t10
+                    20 -> R.drawable.widget_fill_round_t20
+                    30 -> R.drawable.widget_fill_round_t30
+                    40 -> R.drawable.widget_fill_round_t40
+                    50 -> R.drawable.widget_fill_round_t50
+                    60 -> R.drawable.widget_fill_round_t60
+                    70 -> R.drawable.widget_fill_round_t70
+                    80 -> R.drawable.widget_fill_round_t80
+                    90 -> R.drawable.widget_fill_round_t90
+                    else -> R.drawable.widget_fill_round_t100
+                }
+            }
+        }
+
+        @DrawableRes
+        fun widgetItemRes(cornerStyle: WidgetCornerStyle): Int = when (cornerStyle) {
+            WidgetCornerStyle.SHARP -> R.drawable.widget_item_obsidian_sharp
+            WidgetCornerStyle.CRISP -> R.drawable.widget_item_obsidian_crisp
+            WidgetCornerStyle.SOFT -> R.drawable.widget_item_obsidian_soft
+            WidgetCornerStyle.ROUND -> R.drawable.widget_item_obsidian_round
+        }
+
+        @DrawableRes
+        fun widgetAddBarRes(cornerStyle: WidgetCornerStyle): Int = when (cornerStyle) {
+            WidgetCornerStyle.SHARP -> R.drawable.widget_add_obsidian_sharp
+            WidgetCornerStyle.CRISP -> R.drawable.widget_add_obsidian_crisp
+            WidgetCornerStyle.SOFT -> R.drawable.widget_add_obsidian_soft
+            WidgetCornerStyle.ROUND -> R.drawable.widget_add_obsidian_round
+        }
+
+        @DrawableRes
+        fun widgetIconPillRes(): Int = R.drawable.widget_icon_obsidian
     }
 }

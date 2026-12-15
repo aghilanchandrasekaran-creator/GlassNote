@@ -7,6 +7,10 @@ import com.example.data.local.TodoTaskEntity
 import com.example.data.local.WidgetPreferences
 import com.example.data.repository.TaskRepository
 import com.example.model.GlassThemePreset
+import com.example.model.StrikeoutStyle
+import com.example.model.TaskTag
+import com.example.model.WidgetCornerStyle
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -15,6 +19,9 @@ import kotlinx.coroutines.launch
 
 data class GlassNoteUiState(
     val tasks: List<TodoTaskEntity> = emptyList(),
+    val filteredTasks: List<TodoTaskEntity> = emptyList(),
+    val selectedFilterTag: TaskTag? = null,
+    val tagCounts: Map<TaskTag, Int> = emptyMap(),
     val preferences: WidgetPreferences = WidgetPreferences(),
     val isLoaded: Boolean = false,
 ) {
@@ -25,13 +32,24 @@ data class GlassNoteUiState(
 class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = TaskRepository.getInstance(application)
+    private val selectedFilterTag = MutableStateFlow<TaskTag?>(null)
 
     val uiState: StateFlow<GlassNoteUiState> = combine(
         repository.tasksFlow,
         repository.preferencesFlow,
-    ) { tasks, prefs ->
+        selectedFilterTag,
+    ) { tasks, prefs, filterTag ->
+        val filtered = if (filterTag == null) {
+            tasks
+        } else {
+            tasks.filter { it.tag == filterTag }
+        }
+        val counts = tasks.groupingBy { it.tag }.eachCount()
         GlassNoteUiState(
             tasks = tasks,
+            filteredTasks = filtered,
+            selectedFilterTag = filterTag,
+            tagCounts = counts,
             preferences = prefs,
             isLoaded = true,
         )
@@ -41,15 +59,25 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = GlassNoteUiState(),
     )
 
-    fun addTask(title: String) {
+    fun selectFilterTag(tag: TaskTag?) {
+        selectedFilterTag.value = tag
+    }
+
+    fun addTask(title: String, tag: TaskTag = TaskTag.NONE) {
         viewModelScope.launch {
-            repository.addTask(title)
+            repository.addTask(title, tag)
         }
     }
 
     fun toggleTask(taskId: Long) {
         viewModelScope.launch {
             repository.toggleTask(taskId)
+        }
+    }
+
+    fun updateTaskTag(taskId: Long, tag: TaskTag) {
+        viewModelScope.launch {
+            repository.updateTaskTag(taskId, tag)
         }
     }
 
@@ -80,6 +108,30 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     fun setShowCompletedInWidget(show: Boolean) {
         viewModelScope.launch {
             repository.setShowCompletedInWidget(show)
+        }
+    }
+
+    fun setWidgetTransparency(percent: Int) {
+        viewModelScope.launch {
+            repository.setWidgetTransparency(percent)
+        }
+    }
+
+    fun selectMinimizedCornerStyle(style: WidgetCornerStyle) {
+        viewModelScope.launch {
+            repository.setMinimizedCornerStyle(style)
+        }
+    }
+
+    fun selectExpandedCornerStyle(style: WidgetCornerStyle) {
+        viewModelScope.launch {
+            repository.setExpandedCornerStyle(style)
+        }
+    }
+
+    fun selectStrikeoutStyle(style: StrikeoutStyle) {
+        viewModelScope.launch {
+            repository.setStrikeoutStyle(style)
         }
     }
 }

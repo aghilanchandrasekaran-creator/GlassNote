@@ -9,8 +9,13 @@ import com.example.data.local.TodoTaskEntity
 import com.example.data.local.WidgetPreferences
 import com.example.data.local.WidgetPreferencesStore
 import com.example.model.GlassThemePreset
+import com.example.model.StrikeoutStyle
+import com.example.model.TaskTag
+import com.example.model.WidgetCornerStyle
 import com.example.widget.GlassNoteWidget
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 
 class TaskRepository(
     private val appContext: Context,
@@ -38,10 +43,15 @@ class TaskRepository(
 
     suspend fun getPreferencesOnce(): WidgetPreferences = preferencesStore.getPreferencesOnce()
 
-    suspend fun addTask(rawTitle: String): Boolean {
+    suspend fun addTask(rawTitle: String, tag: TaskTag = TaskTag.NONE): Boolean {
         val trimmed = rawTitle.trim()
         if (trimmed.isEmpty()) return false
-        taskDao.insertTask(TodoTaskEntity(title = trimmed))
+        taskDao.insertTask(
+            TodoTaskEntity(
+                title = trimmed,
+                tagId = tag.id,
+            )
+        )
         syncWidgets()
         return true
     }
@@ -52,12 +62,22 @@ class TaskRepository(
         syncWidgets()
     }
 
-    suspend fun updateTask(taskId: Long, rawTitle: String, isCompleted: Boolean): Boolean {
+    suspend fun updateTask(
+        taskId: Long,
+        rawTitle: String,
+        isCompleted: Boolean,
+        tag: TaskTag = TaskTag.NONE,
+    ): Boolean {
         val trimmed = rawTitle.trim()
         if (trimmed.isEmpty()) return false
-        taskDao.updateTask(taskId, trimmed, isCompleted)
+        taskDao.updateTask(taskId, trimmed, isCompleted, tag.id)
         syncWidgets()
         return true
+    }
+
+    suspend fun updateTaskTag(taskId: Long, tag: TaskTag) {
+        taskDao.updateTaskTag(taskId, tag.id)
+        syncWidgets()
     }
 
     suspend fun deleteTask(taskId: Long) {
@@ -91,8 +111,30 @@ class TaskRepository(
         syncWidgets()
     }
 
+    suspend fun setWidgetTransparency(percent: Int) {
+        preferencesStore.setWidgetTransparency(percent)
+        syncWidgets()
+    }
+
+    suspend fun setMinimizedCornerStyle(style: WidgetCornerStyle) {
+        preferencesStore.setMinimizedCornerStyle(style)
+        syncWidgets()
+    }
+
+    suspend fun setExpandedCornerStyle(style: WidgetCornerStyle) {
+        preferencesStore.setExpandedCornerStyle(style)
+        syncWidgets()
+    }
+
+    suspend fun setStrikeoutStyle(style: StrikeoutStyle) {
+        preferencesStore.setStrikeoutStyle(style)
+        syncWidgets()
+    }
+
     private suspend fun syncWidgets() {
-        runCatching { onWidgetSyncRequested(appContext) }
+        withContext(Dispatchers.IO) {
+            runCatching { onWidgetSyncRequested(appContext) }
+        }
     }
 
     companion object {

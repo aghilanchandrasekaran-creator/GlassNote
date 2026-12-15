@@ -35,18 +35,26 @@ class MainActivity : ComponentActivity() {
                     onAddTask = viewModel::addTask,
                     onToggleTask = viewModel::toggleTask,
                     onEditTask = { taskId ->
+                        com.example.util.LauncherIconManager.suppressNextBackgroundSwitch()
                         startActivity(
                             Intent(this, QuickAddActivity::class.java).apply {
                                 putExtra(QuickAddActivity.EXTRA_TASK_ID, taskId)
                             }
                         )
                     },
+                    onUpdateTaskTag = viewModel::updateTaskTag,
+                    onSelectFilterTag = viewModel::selectFilterTag,
                     onDeleteTask = viewModel::deleteTask,
                     onClearCompleted = viewModel::clearCompleted,
                     onSelectTheme = viewModel::selectTheme,
+                    onSelectTransparency = viewModel::setWidgetTransparency,
+                    onSelectMinimizedCornerStyle = viewModel::selectMinimizedCornerStyle,
+                    onSelectExpandedCornerStyle = viewModel::selectExpandedCornerStyle,
+                    onSelectStrikeoutStyle = viewModel::selectStrikeoutStyle,
                     onToggleWidgetMinimized = viewModel::toggleWidgetMinimized,
                     onToggleShowCompletedInWidget = viewModel::setShowCompletedInWidget,
                     onLaunchQuickAddOverlay = {
+                        com.example.util.LauncherIconManager.suppressNextBackgroundSwitch()
                         startActivity(Intent(this, QuickAddActivity::class.java))
                     },
                 )

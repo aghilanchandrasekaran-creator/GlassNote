@@ -1,7 +1,9 @@
 package com.example
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -9,7 +11,14 @@ import com.example.data.local.GlassNoteDatabase
 import com.example.data.local.WidgetPreferencesStore
 import com.example.data.repository.TaskRepository
 import com.example.model.GlassThemePreset
+import com.example.model.StrikeoutStyle
+import com.example.model.TaskTag
+import com.example.model.WidgetCornerStyle
 import com.example.ui.quickadd.QuickAddActivity
+import com.example.util.LauncherIconManager
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -83,10 +92,69 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `task category tags persist, update inline, and resolve defaults safely`() = runTest {
+        assertTrue(repository.addTask("Pay tuition", TaskTag.FINANCE))
+        assertTrue(repository.addTask("Ship release", TaskTag.WORK))
+        assertTrue(repository.addTask("General note"))
+
+        val tasks = repository.getAllTasksOnce()
+        assertEquals(3, tasks.size)
+        assertEquals(TaskTag.FINANCE, tasks.first { it.title == "Pay tuition" }.tag)
+        assertEquals(TaskTag.WORK, tasks.first { it.title == "Ship release" }.tag)
+        assertEquals(TaskTag.NONE, tasks.first { it.title == "General note" }.tag)
+
+        val workId = tasks.first { it.title == "Ship release" }.id
+        repository.updateTaskTag(workId, TaskTag.URGENT)
+        assertEquals(TaskTag.URGENT, repository.getTaskById(workId)?.tag)
+
+        assertTrue(repository.updateTask(workId, "Ship release ASAP", false, TaskTag.PERSONAL))
+        val updated = repository.getTaskById(workId)
+        assertEquals("Ship release ASAP", updated?.title)
+        assertEquals(TaskTag.PERSONAL, updated?.tag)
+        assertEquals(TaskTag.NONE, TaskTag.fromId("unknown_tag_id"))
+        assertEquals(5, syncCount)
+    }
+
+    @Test
+    fun `database migration 1 to 2 preserves tasks with default none tag`() {
+        val helperConfig = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(null)
+            .callback(object : SupportSQLiteOpenHelper.Callback(1) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `todo_tasks` (
+                            `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            `title` TEXT NOT NULL,
+                            `isCompleted` INTEGER NOT NULL,
+                            `createdAt` INTEGER NOT NULL
+                        )
+                        """.trimIndent()
+                    )
+                }
+
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            })
+            .build()
+
+        val helper = FrameworkSQLiteOpenHelperFactory().create(helperConfig)
+        val db = helper.writableDatabase
+        db.execSQL("INSERT INTO todo_tasks (id, title, isCompleted, createdAt) VALUES (1, 'Legacy note', 0, 1000)")
+        GlassNoteDatabase.MIGRATION_1_2.migrate(db)
+
+        db.query("SELECT title, tagId FROM todo_tasks WHERE id = 1").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Legacy note", cursor.getString(0))
+            assertEquals(TaskTag.NONE.id, cursor.getString(1))
+        }
+        helper.close()
+    }
+
+    @Test
     fun `theme selection and widget minimize toggle persist and sync`() = runTest {
-        repository.setTheme(GlassThemePreset.SAGE_MINT)
+        repository.setTheme(GlassThemePreset.CRIMSON_EMBER)
         val prefsAfterTheme = repository.getPreferencesOnce()
-        assertEquals(GlassThemePreset.SAGE_MINT, prefsAfterTheme.themePreset)
+        assertEquals(GlassThemePreset.CRIMSON_EMBER, prefsAfterTheme.themePreset)
 
         val firstMinimize = repository.toggleWidgetMinimized()
         assertTrue(firstMinimize)
@@ -96,6 +164,41 @@ class ExampleRobolectricTest {
         assertFalse(secondMinimize)
         assertFalse(repository.getPreferencesOnce().isWidgetMinimized)
         assertEquals(3, syncCount)
+    }
+
+    @Test
+    fun `customize preferences persist transparency, edge sharpness, and strikeout styles`() = runTest {
+        repository.setWidgetTransparency(80)
+        repository.setMinimizedCornerStyle(WidgetCornerStyle.SHARP)
+        repository.setExpandedCornerStyle(WidgetCornerStyle.SOFT)
+        repository.setStrikeoutStyle(StrikeoutStyle.SQUIGGLY)
+
+        val prefs = repository.getPreferencesOnce()
+        assertEquals(80, prefs.widgetTransparency)
+        assertEquals(WidgetCornerStyle.SHARP, prefs.minimizedCornerStyle)
+        assertEquals(WidgetCornerStyle.SOFT, prefs.expandedCornerStyle)
+        assertEquals(StrikeoutStyle.SQUIGGLY, prefs.strikeoutStyle)
+
+        repository.setWidgetTransparency(100)
+        repository.setStrikeoutStyle(StrikeoutStyle.ZIGZAG)
+        val updated = repository.getPreferencesOnce()
+        assertEquals(100, updated.widgetTransparency)
+        assertEquals(StrikeoutStyle.ZIGZAG, updated.strikeoutStyle)
+        assertEquals(6, syncCount)
+    }
+
+    @Test
+    fun `launcher icon manager enables target alias and disables others`() {
+        LauncherIconManager.applyThemeIcon(context, GlassThemePreset.SKY_FROST)
+        val pm = context.packageManager
+        val skyState = pm.getComponentEnabledSetting(
+            ComponentName(context.packageName, GlassThemePreset.SKY_FROST.launcherAliasClassName)
+        )
+        val amberState = pm.getComponentEnabledSetting(
+            ComponentName(context.packageName, GlassThemePreset.AMBER_STICKY.launcherAliasClassName)
+        )
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, skyState)
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, amberState)
     }
 
     @Test

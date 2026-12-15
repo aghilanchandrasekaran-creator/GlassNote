@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="500dp"
+    android:height="12dp"
+    android:viewportWidth="500"
+    android:viewportHeight="12">
+    <path
+        android:pathData="M0,6 Q4,1.2 8,6 T16,6 T24,6 T32,6 T40,6 T48,6 T56,6 T64,6 T72,6 T80,6 T88,6 T96,6 T104,6 T112,6 T120,6 T128,6 T136,6 T144,6 T152,6 T160,6 T168,6 T176,6 T184,6 T192,6 T200,6 T208,6 T216,6 T224,6 T232,6 T240,6 T248,6 T256,6 T264,6 T272,6 T280,6 T288,6 T296,6 T304,6 T312,6 T320,6 T328,6 T336,6 T344,6 T352,6 T360,6 T368,6 T376,6 T384,6 T392,6 T400,6 T408,6 T416,6 T424,6 T432,6 T440,6 T448,6 T456,6 T464,6 T472,6 T480,6 T488,6 T496,6 T504,6"
+        android:strokeWidth="1.9"
+        android:strokeColor="#E6FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

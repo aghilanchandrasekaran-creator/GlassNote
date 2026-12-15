@@ -18,4 +18,9 @@
     <string name="cd_maximize_widget">Maximize widget</string>
     <string name="cd_delete_task">Delete task</string>
     <string name="cd_open_app">Open GlassNote</string>
+    <string name="section_customize">CUSTOMIZE</string>
+    <string name="customize_color_theme">Color &amp; App Icon</string>
+    <string name="customize_transparency">Widget Transparency</string>
+    <string name="customize_edge_sharpness">Edge Sharpness</string>
+    <string name="customize_strikeout_style">Strikeout Style</string>
 </resources>
