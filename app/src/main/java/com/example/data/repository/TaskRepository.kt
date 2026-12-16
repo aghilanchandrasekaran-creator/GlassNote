@@ -62,6 +62,15 @@ class TaskRepository(
         syncWidgets()
     }
 
+    suspend fun completeTask(taskId: Long): TodoTaskEntity? {
+        val current = taskDao.getTaskById(taskId) ?: return null
+        if (!current.isCompleted) {
+            taskDao.setTaskCompleted(taskId, true)
+            syncWidgets()
+        }
+        return current.copy(isCompleted = true)
+    }
+
     suspend fun updateTask(
         taskId: Long,
         rawTitle: String,
@@ -128,6 +137,24 @@ class TaskRepository(
 
     suspend fun setStrikeoutStyle(style: StrikeoutStyle) {
         preferencesStore.setStrikeoutStyle(style)
+        syncWidgets()
+    }
+
+    suspend fun setCompletionCelebrationEnabled(enabled: Boolean) {
+        preferencesStore.setCompletionCelebrationEnabled(enabled)
+        syncWidgets()
+    }
+
+    suspend fun setStrikeoutVibrationEnabled(enabled: Boolean) {
+        preferencesStore.setStrikeoutVibrationEnabled(enabled)
+    }
+
+    suspend fun setCompletionSoundEnabled(enabled: Boolean) {
+        preferencesStore.setCompletionSoundEnabled(enabled)
+    }
+
+    suspend fun setLightMode(isLight: Boolean) {
+        preferencesStore.setLightMode(isLight)
         syncWidgets()
     }
 

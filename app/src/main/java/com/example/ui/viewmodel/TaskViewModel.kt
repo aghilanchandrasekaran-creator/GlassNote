@@ -134,4 +134,28 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             repository.setStrikeoutStyle(style)
         }
     }
+
+    fun setCompletionCelebrationEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setCompletionCelebrationEnabled(enabled)
+        }
+    }
+
+    fun setStrikeoutVibrationEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setStrikeoutVibrationEnabled(enabled)
+        }
+    }
+
+    fun setCompletionSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setCompletionSoundEnabled(enabled)
+        }
+    }
+
+    fun setLightMode(isLight: Boolean) {
+        viewModelScope.launch {
+            repository.setLightMode(isLight)
+        }
+    }
 }

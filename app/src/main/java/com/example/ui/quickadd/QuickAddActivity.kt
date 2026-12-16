@@ -78,11 +78,8 @@ import com.example.model.StrikeoutStyle
 import com.example.model.TaskTag
 import com.example.model.WidgetCornerStyle
 import com.example.ui.components.TaskTagSelectorRow
-import com.example.ui.theme.DangerRose
 import com.example.ui.theme.GlassNoteTheme
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.glass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -127,7 +124,10 @@ class QuickAddActivity : ComponentActivity() {
                 }
             }
 
-            GlassNoteTheme(activePreset = prefs.themePreset) {
+            GlassNoteTheme(
+                activePreset = prefs.themePreset,
+                isLightMode = prefs.isLightMode,
+            ) {
                 if (loaded) {
                     HomeScreenFloatingBar(
                         isEditMode = editTaskId > 0L,
@@ -230,20 +230,25 @@ private fun HomeScreenFloatingBar(
         label = "floating_bar_alpha",
     )
 
+    val palette = MaterialTheme.glass
     val animatedBorder by animateColorAsState(
-        targetValue = activePreset.borderColor,
+        targetValue = activePreset.borderColor(palette.isLight),
         label = "quick_add_border",
     )
     val animatedAccent by animateColorAsState(
-        targetValue = activePreset.accentColor,
+        targetValue = activePreset.accentColor(palette.isLight),
         label = "quick_add_accent",
     )
     val animatedGlass by animateColorAsState(
-        targetValue = activePreset.glassFillColor.copy(alpha = 0.94f),
+        targetValue = activePreset.glassFillColor(palette.isLight).copy(alpha = 0.95f),
         label = "quick_add_glass",
     )
     val activeTagColor by animateColorAsState(
-        targetValue = if (selectedTag != TaskTag.NONE) selectedTag.color else animatedAccent,
+        targetValue = if (selectedTag != TaskTag.NONE) {
+            selectedTag.displayColor(palette.isLight)
+        } else {
+            animatedAccent
+        },
         label = "quick_add_tag_color",
     )
 
@@ -307,11 +312,11 @@ private fun HomeScreenFloatingBar(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .background(
-                                if (isCompleted) animatedAccent.copy(alpha = 0.18f) else Color(0x16FFFFFF)
+                                if (isCompleted) animatedAccent.copy(alpha = 0.18f) else palette.pillBackground
                             )
                             .border(
                                 width = 1.dp,
-                                color = if (isCompleted) animatedBorder else Color(0x24FFFFFF),
+                                color = if (isCompleted) animatedBorder else palette.pillBorder,
                                 shape = RoundedCornerShape(10.dp),
                             )
                             .clickable { isCompleted = !isCompleted }
@@ -322,14 +327,14 @@ private fun HomeScreenFloatingBar(
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = null,
-                            tint = if (isCompleted) animatedAccent else TextSecondary,
+                            tint = if (isCompleted) animatedAccent else palette.textSecondary,
                             modifier = Modifier.size(14.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isCompleted) "Completed" else "Mark done",
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (isCompleted) animatedAccent else TextSecondary,
+                            color = if (isCompleted) animatedAccent else palette.textSecondary,
                         )
                     }
 
@@ -343,7 +348,7 @@ private fun HomeScreenFloatingBar(
                             Icon(
                                 imageVector = Icons.Rounded.DeleteOutline,
                                 contentDescription = stringResource(R.string.cd_delete_task),
-                                tint = DangerRose,
+                                tint = palette.danger,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -356,7 +361,7 @@ private fun HomeScreenFloatingBar(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = stringResource(R.string.action_cancel),
-                                tint = TextSecondary,
+                                tint = palette.textSecondary,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -394,13 +399,13 @@ private fun HomeScreenFloatingBar(
                         Text(
                             text = stringResource(R.string.quick_add_hint),
                             style = MaterialTheme.typography.bodyLarge,
-                            color = TextMuted,
+                            color = palette.textMuted,
                         )
                     }
                     BasicTextField(
                         value = fieldValue,
                         onValueChange = { fieldValue = it },
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.textPrimary),
                         cursorBrush = SolidColor(activeTagColor),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
@@ -442,7 +447,7 @@ private fun HomeScreenFloatingBar(
                         contentDescription = stringResource(
                             if (isEditMode) R.string.action_save else R.string.action_add
                         ),
-                        tint = if (canSubmit) activePreset.badgeTextColor else TextMuted,
+                        tint = if (canSubmit) activePreset.badgeTextColor(palette.isLight) else palette.textMuted,
                         modifier = Modifier.size(22.dp),
                     )
                 }

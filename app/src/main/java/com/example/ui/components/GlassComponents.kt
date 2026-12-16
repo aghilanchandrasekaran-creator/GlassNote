@@ -3,9 +3,12 @@ package com.example.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -44,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +66,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
@@ -76,13 +81,7 @@ import com.example.data.local.TodoTaskEntity
 import com.example.model.GlassThemePreset
 import com.example.model.StrikeoutStyle
 import com.example.model.TaskTag
-import com.example.ui.theme.GlassBorderSubtle
-import com.example.ui.theme.GlassSheenTop
-import com.example.ui.theme.GlassSurface
-import com.example.ui.theme.ObsidianSurface
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.glass
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -91,29 +90,48 @@ fun TaskItemCard(
     task: TodoTaskEntity,
     accentColor: Color,
     strikeoutStyle: StrikeoutStyle,
+    celebrationEnabled: Boolean,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onSelectTag: (TaskTag) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = MaterialTheme.glass
     var showTagMenu by remember { mutableStateOf(false) }
     val taskTag = task.tag
     val hasTag = taskTag != TaskTag.NONE
+    val rowAccent = if (hasTag) taskTag.displayColor(palette.isLight) else accentColor
+
+    var wasCompleted by remember { mutableStateOf(task.isCompleted) }
+    val rowSweep = remember { Animatable(0f) }
+    LaunchedEffect(task.isCompleted) {
+        if (task.isCompleted && !wasCompleted) {
+            rowSweep.snapTo(0f)
+            rowSweep.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
+            )
+            rowSweep.snapTo(0f)
+        } else if (!task.isCompleted) {
+            rowSweep.snapTo(0f)
+        }
+        wasCompleted = task.isCompleted
+    }
 
     val textColor by animateColorAsState(
-        targetValue = if (task.isCompleted) TextMuted else TextPrimary,
+        targetValue = if (task.isCompleted) palette.textMuted else palette.textPrimary,
         label = "task_text_color",
     )
     val borderColor by animateColorAsState(
-        targetValue = if (task.isCompleted) Color(0x14FFFFFF) else GlassBorderSubtle,
+        targetValue = if (task.isCompleted) palette.pillBorder.copy(alpha = 0.55f) else palette.glassBorderSubtle,
         label = "task_card_border",
     )
     val cardShape = remember { RoundedCornerShape(18.dp) }
-    val activeSheen = remember {
+    val activeSheen = remember(palette.isLight) {
         Brush.verticalGradient(
             colors = listOf(
-                GlassSheenTop.copy(alpha = 0.08f),
+                palette.glassSheenTop.copy(alpha = if (palette.isLight) 0.35f else 0.08f),
                 Color.Transparent,
             )
         )
@@ -122,9 +140,40 @@ fun TaskItemCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                val p = rowSweep.value
+                val microScale = if (p > 0.005f && p < 0.995f) {
+                    1f - 0.018f * sin(p * PI.toFloat())
+                } else {
+                    1f
+                }
+                scaleX = microScale
+                scaleY = microScale
+            }
             .clip(cardShape)
-            .background(GlassSurface)
+            .background(palette.glassSurface)
             .then(if (task.isCompleted) Modifier else Modifier.background(activeSheen))
+            .drawWithCache {
+                onDrawWithContent {
+                    drawContent()
+                    val p = rowSweep.value
+                    if (p > 0.005f && p < 0.995f) {
+                        val bandHalf = size.width * 0.22f
+                        val center = size.width * p
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    rowAccent.copy(alpha = 0.16f * sin(p * PI.toFloat())),
+                                    Color.Transparent,
+                                ),
+                                startX = center - bandHalf,
+                                endX = center + bandHalf,
+                            )
+                        )
+                    }
+                }
+            }
             .border(1.dp, borderColor, cardShape)
             .clickable(onClick = onToggle)
             .padding(start = if (hasTag) 10.dp else 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp)
@@ -137,13 +186,14 @@ fun TaskItemCard(
                     .width(3.5.dp)
                     .height(28.dp)
                     .clip(CircleShape)
-                    .background(taskTag.color.copy(alpha = if (task.isCompleted) 0.45f else 1f)),
+                    .background(rowAccent.copy(alpha = if (task.isCompleted) 0.45f else 1f)),
             )
             Spacer(modifier = Modifier.width(10.dp))
         }
         AnimatedGlassCheckbox(
             checked = task.isCompleted,
-            accentColor = if (hasTag) taskTag.color else accentColor,
+            accentColor = rowAccent,
+            celebrationEnabled = celebrationEnabled,
         )
         Spacer(modifier = Modifier.width(12.dp))
         Column(
@@ -165,7 +215,8 @@ fun TaskItemCard(
                         fontWeight = if (task.isCompleted) FontWeight.Normal else FontWeight.Medium,
                     ),
                     color = textColor,
-                    strikeColor = if (hasTag) taskTag.color else accentColor,
+                    strikeColor = rowAccent,
+                    celebrationEnabled = celebrationEnabled,
                 )
             }
             Spacer(modifier = Modifier.height(3.dp))
@@ -178,9 +229,10 @@ fun TaskItemCard(
                 DropdownMenu(
                     expanded = showTagMenu,
                     onDismissRequest = { showTagMenu = false },
-                    modifier = Modifier.background(ObsidianSurface),
+                    modifier = Modifier.background(palette.surface),
                 ) {
                     TaskTag.entries.forEach { option ->
+                        val optionColor = option.displayColor(palette.isLight)
                         DropdownMenuItem(
                             text = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -188,12 +240,12 @@ fun TaskItemCard(
                                         modifier = Modifier
                                             .size(9.dp)
                                             .clip(CircleShape)
-                                            .background(option.color),
+                                            .background(optionColor),
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(
                                         text = option.displayName,
-                                        color = if (option == taskTag) option.color else TextPrimary,
+                                        color = if (option == taskTag) optionColor else palette.textPrimary,
                                         fontWeight = if (option == taskTag) FontWeight.Bold else FontWeight.Normal,
                                     )
                                 }
@@ -216,7 +268,7 @@ fun TaskItemCard(
             Icon(
                 imageVector = Icons.Outlined.Edit,
                 contentDescription = stringResource(R.string.cd_edit_task),
-                tint = TextSecondary,
+                tint = palette.textSecondary,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -229,7 +281,7 @@ fun TaskItemCard(
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(R.string.cd_delete_task),
-                tint = TextMuted,
+                tint = palette.textMuted,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -245,11 +297,33 @@ fun StrikeoutTaskTitle(
     color: Color,
     strikeColor: Color,
     modifier: Modifier = Modifier,
+    celebrationEnabled: Boolean = true,
 ) {
     var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var wasCompleted by remember { mutableStateOf(isCompleted) }
+    val finishFlash = remember { Animatable(0f) }
+
+    LaunchedEffect(isCompleted) {
+        if (isCompleted && !wasCompleted) {
+            kotlinx.coroutines.delay(460L)
+            finishFlash.snapTo(1f)
+            finishFlash.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+            )
+        } else if (!isCompleted) {
+            finishFlash.snapTo(0f)
+        }
+        wasCompleted = isCompleted
+    }
+
     val strikeProgress by animateFloatAsState(
         targetValue = if (isCompleted) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (isCompleted) {
+            tween(durationMillis = 540, easing = FastOutSlowInEasing)
+        } else {
+            tween(durationMillis = 220, easing = FastOutSlowInEasing)
+        },
         label = "strike_progress",
     )
 
@@ -266,7 +340,7 @@ fun StrikeoutTaskTitle(
             val startX = if (hasLine) layout!!.getLineLeft(0) else 0f
             val fullEndX = if (hasLine) layout!!.getLineRight(0) else 0f
             val midY = if (hasLine) (layout!!.getLineTop(0) + layout.getLineBottom(0)) / 2f else 0f
-            val strokeWidthPx = 1.7.dp.toPx()
+            val baseStrokeWidthPx = 1.9.dp.toPx()
 
             val cachedPath = if (!hasLine || fullEndX <= startX || strikeoutStyle == StrikeoutStyle.REGULAR) {
                 null
@@ -274,7 +348,7 @@ fun StrikeoutTaskTitle(
                 when (strikeoutStyle) {
                     StrikeoutStyle.SQUIGGLY -> Path().apply {
                         val waveLength = 9.dp.toPx()
-                        val amplitude = 2.3.dp.toPx()
+                        val amplitude = 2.4.dp.toPx()
                         moveTo(startX, midY)
                         var x = startX + 2f
                         while (x <= fullEndX) {
@@ -289,7 +363,7 @@ fun StrikeoutTaskTitle(
                     }
                     StrikeoutStyle.ZIGZAG -> Path().apply {
                         val step = 4.5.dp.toPx()
-                        val amplitude = 2.5.dp.toPx()
+                        val amplitude = 2.6.dp.toPx()
                         moveTo(startX, midY)
                         var x = startX + step
                         var up = true
@@ -310,11 +384,30 @@ fun StrikeoutTaskTitle(
                 drawContent()
                 if (strikeProgress > 0.01f && hasLine && fullEndX > startX) {
                     val currentEndX = startX + (fullEndX - startX) * strikeProgress
-                    val activeStrikeColor = if (strikeoutStyle == StrikeoutStyle.REGULAR) {
-                        color.copy(alpha = 0.9f)
+                    val flash = finishFlash.value
+                    val strokeWidthPx = baseStrokeWidthPx + (0.9.dp.toPx() * flash)
+                    val activeStrikeColor = if (strikeoutStyle == StrikeoutStyle.REGULAR && !celebrationEnabled) {
+                        color.copy(alpha = 0.92f)
                     } else {
-                        strikeColor.copy(alpha = 0.9f)
+                        strikeColor.copy(alpha = (0.92f + 0.08f * flash).coerceAtMost(1f))
                     }
+
+                    // Soft ink-slash halo sweep during animation
+                    if (isCompleted && strikeProgress in 0.02f..0.98f) {
+                        val tailStart = (currentEndX - 26.dp.toPx()).coerceAtLeast(startX)
+                        drawLine(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, strikeColor.copy(alpha = 0.34f)),
+                                startX = tailStart,
+                                endX = currentEndX,
+                            ),
+                            start = Offset(tailStart, midY),
+                            end = Offset(currentEndX, midY),
+                            strokeWidth = 7.dp.toPx(),
+                            cap = StrokeCap.Round,
+                        )
+                    }
+
                     if (cachedPath == null) {
                         drawLine(
                             color = activeStrikeColor,
@@ -345,6 +438,29 @@ fun StrikeoutTaskTitle(
                             )
                         }
                     }
+
+                    // Luminous nib spark while the strikeout cuts across the task
+                    if (isCompleted && strikeProgress in 0.02f..0.97f) {
+                        val tip = Offset(currentEndX, midY)
+                        drawCircle(
+                            color = strikeColor.copy(alpha = 0.42f),
+                            radius = 6.5.dp.toPx(),
+                            center = tip,
+                        )
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.95f),
+                            radius = 2.2.dp.toPx(),
+                            center = tip,
+                        )
+                    } else if (flash > 0.02f) {
+                        drawLine(
+                            color = strikeColor.copy(alpha = 0.45f * flash),
+                            start = Offset(startX, midY),
+                            end = Offset(fullEndX, midY),
+                            strokeWidth = strokeWidthPx * 1.4f,
+                            cap = StrokeCap.Round,
+                        )
+                    }
                 }
             }
         },
@@ -356,10 +472,36 @@ fun AnimatedGlassCheckbox(
     checked: Boolean,
     accentColor: Color,
     modifier: Modifier = Modifier,
+    @Suppress("UNUSED_PARAMETER") celebrationEnabled: Boolean = true,
 ) {
+    val palette = MaterialTheme.glass
+    var wasChecked by remember { mutableStateOf(checked) }
+    val ringProgress = remember { Animatable(0f) }
+    var isPopping by remember { mutableStateOf(false) }
+
+    LaunchedEffect(checked) {
+        if (checked && !wasChecked) {
+            isPopping = true
+            ringProgress.snapTo(0f)
+            ringProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 440, easing = FastOutSlowInEasing),
+            )
+            isPopping = false
+        } else if (!checked) {
+            ringProgress.snapTo(0f)
+            isPopping = false
+        }
+        wasChecked = checked
+    }
+
     val scale by animateFloatAsState(
-        targetValue = if (checked) 1f else 0.92f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        targetValue = when {
+            isPopping -> 1.2f
+            checked -> 1f
+            else -> 0.92f
+        },
+        animationSpec = spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMedium),
         label = "checkbox_scale",
     )
     val fill by animateColorAsState(
@@ -367,31 +509,50 @@ fun AnimatedGlassCheckbox(
         label = "checkbox_fill",
     )
     val stroke by animateColorAsState(
-        targetValue = if (checked) accentColor else TextSecondary.copy(alpha = 0.65f),
+        targetValue = if (checked) accentColor else palette.textSecondary.copy(alpha = 0.65f),
         label = "checkbox_stroke",
     )
 
     Box(
         modifier = modifier
-            .size(22.dp)
-            .scale(scale)
-            .clip(CircleShape)
-            .background(fill)
-            .border(width = 1.8.dp, color = stroke, shape = CircleShape),
+            .size(28.dp)
+            .drawWithCache {
+                onDrawBehind {
+                    val p = ringProgress.value
+                    if (p > 0f && p < 1f) {
+                        val radius = (size.minDimension * 0.42f) + (size.minDimension * 0.48f * p)
+                        drawCircle(
+                            color = accentColor.copy(alpha = (1f - p) * 0.65f),
+                            radius = radius,
+                            style = Stroke(width = 2.dp.toPx() * (1f - p * 0.6f)),
+                        )
+                    }
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
-        AnimatedContent(
-            targetState = checked,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "checkbox_icon",
-        ) { isChecked ->
-            if (isChecked) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = Color(0xFF0A0C10),
-                    modifier = Modifier.size(14.dp),
-                )
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .scale(scale)
+                .clip(CircleShape)
+                .background(fill)
+                .border(width = 1.8.dp, color = stroke, shape = CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = checked,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "checkbox_icon",
+            ) { isChecked ->
+                if (isChecked) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = palette.checkIconOnFill,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
     }
@@ -407,15 +568,17 @@ fun FloatingQuickAddDock(
     activePreset: GlassThemePreset,
     modifier: Modifier = Modifier,
 ) {
+    val palette = MaterialTheme.glass
     var showTagStrip by remember { mutableStateOf(false) }
     val animatedAccent by animateColorAsState(
-        targetValue = activePreset.accentColor,
+        targetValue = activePreset.accentColor(palette.isLight),
         label = "dock_accent",
     )
     val animatedBorder by animateColorAsState(
-        targetValue = activePreset.borderColor,
+        targetValue = activePreset.borderColor(palette.isLight),
         label = "dock_border",
     )
+    val selectedTagColor = selectedTag.displayColor(palette.isLight)
     val dockShape = remember { RoundedCornerShape(22.dp) }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -434,7 +597,7 @@ fun FloatingQuickAddDock(
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color(0xEB12151E),
+            color = palette.dockBackground,
             shape = dockShape,
             tonalElevation = 6.dp,
         ) {
@@ -451,7 +614,7 @@ fun FloatingQuickAddDock(
                         .size(44.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(
-                            if (hasCustomTag) selectedTag.color.copy(alpha = 0.18f) else Color(0x14FFFFFF)
+                            if (hasCustomTag) selectedTagColor.copy(alpha = 0.18f) else palette.pillBackground
                         )
                         .clickable { showTagStrip = !showTagStrip }
                         .testTag("home_add_tag_toggle"),
@@ -462,13 +625,13 @@ fun FloatingQuickAddDock(
                             modifier = Modifier
                                 .size(12.dp)
                                 .clip(CircleShape)
-                                .background(selectedTag.color),
+                                .background(selectedTagColor),
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Outlined.Label,
                             contentDescription = "Choose category tag",
-                            tint = TextSecondary,
+                            tint = palette.textSecondary,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -489,7 +652,7 @@ fun FloatingQuickAddDock(
                                 stringResource(R.string.quick_add_hint)
                             },
                             style = MaterialTheme.typography.bodyLarge,
-                            color = TextMuted,
+                            color = palette.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -497,7 +660,7 @@ fun FloatingQuickAddDock(
                     BasicTextField(
                         value = text,
                         onValueChange = onTextChange,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.textPrimary),
                         cursorBrush = SolidColor(animatedAccent),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
@@ -530,7 +693,7 @@ fun FloatingQuickAddDock(
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = stringResource(R.string.cd_add_task),
-                        tint = if (canSubmit) activePreset.badgeTextColor else TextMuted,
+                        tint = if (canSubmit) activePreset.badgeTextColor(palette.isLight) else palette.textMuted,
                         modifier = Modifier.size(22.dp),
                     )
                 }

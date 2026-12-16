@@ -23,4 +23,16 @@
     <string name="customize_transparency">Widget Transparency</string>
     <string name="customize_edge_sharpness">Edge Sharpness</string>
     <string name="customize_strikeout_style">Strikeout Style</string>
+    <string name="customize_celebration_title">Completion Celebration</string>
+    <string name="customize_celebration_subtitle">Confetti burst and motivational win message</string>
+    <string name="customize_vibration_title">Strikeout Vibration</string>
+    <string name="customize_vibration_subtitle">Tactile pulse across your screen when checking off</string>
+    <string name="customize_sound_title">Completion Sound</string>
+    <string name="customize_sound_subtitle">Subtle chime when checking off tasks</string>
+    <string name="customize_sound_muted_subtitle">Muted — switch on for subtle check-off chimes</string>
+    <string name="customize_appearance_mode">Appearance</string>
+    <string name="customize_mode_dark">Dark</string>
+    <string name="customize_mode_light">Light</string>
+    <string name="cd_dismiss_celebration">Dismiss celebration</string>
+    <string name="transparency_peek_badge">HOME SCREEN PREVIEW</string>
 </resources>

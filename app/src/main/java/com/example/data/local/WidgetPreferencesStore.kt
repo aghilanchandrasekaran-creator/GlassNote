@@ -27,6 +27,10 @@ data class WidgetPreferences(
     val minimizedCornerStyle: WidgetCornerStyle = WidgetCornerStyle.ROUND,
     val expandedCornerStyle: WidgetCornerStyle = WidgetCornerStyle.ROUND,
     val strikeoutStyle: StrikeoutStyle = StrikeoutStyle.REGULAR,
+    val completionCelebrationEnabled: Boolean = true,
+    val strikeoutVibrationEnabled: Boolean = true,
+    val completionSoundEnabled: Boolean = true,
+    val isLightMode: Boolean = false,
 )
 
 class WidgetPreferencesStore(private val context: Context) {
@@ -39,6 +43,10 @@ class WidgetPreferencesStore(private val context: Context) {
         val MINIMIZED_CORNER_ID = stringPreferencesKey("minimized_corner_style_id")
         val EXPANDED_CORNER_ID = stringPreferencesKey("expanded_corner_style_id")
         val STRIKEOUT_STYLE_ID = stringPreferencesKey("strikeout_style_id")
+        val COMPLETION_CELEBRATION_ENABLED = booleanPreferencesKey("completion_celebration_enabled")
+        val STRIKEOUT_VIBRATION_ENABLED = booleanPreferencesKey("strikeout_vibration_enabled")
+        val COMPLETION_SOUND_ENABLED = booleanPreferencesKey("completion_sound_enabled")
+        val IS_LIGHT_MODE = booleanPreferencesKey("is_light_mode")
     }
 
     val preferencesFlow: Flow<WidgetPreferences> = context.glassNoteDataStore.data.map { prefs ->
@@ -51,6 +59,10 @@ class WidgetPreferencesStore(private val context: Context) {
             minimizedCornerStyle = WidgetCornerStyle.fromId(prefs[Keys.MINIMIZED_CORNER_ID]),
             expandedCornerStyle = WidgetCornerStyle.fromId(prefs[Keys.EXPANDED_CORNER_ID]),
             strikeoutStyle = StrikeoutStyle.fromId(prefs[Keys.STRIKEOUT_STYLE_ID]),
+            completionCelebrationEnabled = prefs[Keys.COMPLETION_CELEBRATION_ENABLED] ?: true,
+            strikeoutVibrationEnabled = prefs[Keys.STRIKEOUT_VIBRATION_ENABLED] ?: true,
+            completionSoundEnabled = prefs[Keys.COMPLETION_SOUND_ENABLED] ?: true,
+            isLightMode = prefs[Keys.IS_LIGHT_MODE] ?: false,
         )
     }
 
@@ -85,9 +97,9 @@ class WidgetPreferencesStore(private val context: Context) {
     }
 
     suspend fun setWidgetTransparency(percent: Int) {
-        val snapped = ((percent.coerceIn(0, 100) + 5) / 10) * 10
+        val clamped = percent.coerceIn(0, 100)
         context.glassNoteDataStore.edit { prefs ->
-            prefs[Keys.WIDGET_TRANSPARENCY] = snapped
+            prefs[Keys.WIDGET_TRANSPARENCY] = clamped
         }
     }
 
@@ -106,6 +118,30 @@ class WidgetPreferencesStore(private val context: Context) {
     suspend fun setStrikeoutStyle(style: StrikeoutStyle) {
         context.glassNoteDataStore.edit { prefs ->
             prefs[Keys.STRIKEOUT_STYLE_ID] = style.id
+        }
+    }
+
+    suspend fun setCompletionCelebrationEnabled(enabled: Boolean) {
+        context.glassNoteDataStore.edit { prefs ->
+            prefs[Keys.COMPLETION_CELEBRATION_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setStrikeoutVibrationEnabled(enabled: Boolean) {
+        context.glassNoteDataStore.edit { prefs ->
+            prefs[Keys.STRIKEOUT_VIBRATION_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setCompletionSoundEnabled(enabled: Boolean) {
+        context.glassNoteDataStore.edit { prefs ->
+            prefs[Keys.COMPLETION_SOUND_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setLightMode(isLight: Boolean) {
+        context.glassNoteDataStore.edit { prefs ->
+            prefs[Keys.IS_LIGHT_MODE] = isLight
         }
     }
 }

@@ -56,6 +56,7 @@ import com.example.model.GlassThemePreset
 import com.example.model.StrikeoutStyle
 import com.example.model.TaskTag
 import com.example.model.WidgetCornerStyle
+import com.example.ui.celebration.CelebrationOverlayActivity
 import com.example.ui.quickadd.QuickAddActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -104,14 +105,17 @@ private fun GlassNoteWidgetContent(
         tasks.filter { !it.isCompleted }
     }
 
+    val isLightMode = preferences.isLightMode
     val renderMinimized = preferences.isWidgetMinimized || size.height < 98.dp
 
     if (renderMinimized) {
         MinimizedGlassWidgetStack(
             theme = theme,
+            isLightMode = isLightMode,
             transparencyPercent = preferences.widgetTransparency,
             cornerStyle = preferences.minimizedCornerStyle,
             strikeoutStyle = preferences.strikeoutStyle,
+            celebrationEnabled = preferences.completionCelebrationEnabled,
             widgetWidth = size.width,
             tasks = visibleTasks,
             isManuallyMinimized = preferences.isWidgetMinimized,
@@ -119,9 +123,11 @@ private fun GlassNoteWidgetContent(
     } else {
         ExpandedGlassWidgetCard(
             theme = theme,
+            isLightMode = isLightMode,
             transparencyPercent = preferences.widgetTransparency,
             cornerStyle = preferences.expandedCornerStyle,
             strikeoutStyle = preferences.strikeoutStyle,
+            celebrationEnabled = preferences.completionCelebrationEnabled,
             widgetWidth = size.width,
             tasks = visibleTasks,
             activeCount = activeCount,
@@ -133,20 +139,24 @@ private fun GlassNoteWidgetContent(
 @Composable
 private fun MinimizedGlassWidgetStack(
     theme: GlassThemePreset,
+    isLightMode: Boolean,
     transparencyPercent: Int,
     cornerStyle: WidgetCornerStyle,
     strikeoutStyle: StrikeoutStyle,
+    celebrationEnabled: Boolean,
     widgetWidth: Dp,
     tasks: List<TodoTaskEntity>,
     isManuallyMinimized: Boolean,
 ) {
-    val primaryText = ColorProvider(Color(0xFFF8FAFC))
-    val doneText = ColorProvider(Color(0xFF94A3B8))
-    val mutedText = ColorProvider(Color(0xFFCBD5E1))
-    val accentProvider = ColorProvider(theme.accentColor)
-    val fillRes = GlassThemePreset.widgetFillRes(cornerStyle, transparencyPercent)
+    val primaryText = ColorProvider(if (isLightMode) Color(0xFF0F172A) else Color(0xFFF8FAFC))
+    val doneText = ColorProvider(if (isLightMode) Color(0xFF64748B) else Color(0xFF94A3B8))
+    val mutedText = ColorProvider(if (isLightMode) Color(0xFF475569) else Color(0xFFCBD5E1))
+    val uncheckedColor = if (isLightMode) Color(0xCC475569) else Color(0xCC94A3B8)
+    val accentColor = theme.accentColor(isLightMode)
+    val accentProvider = ColorProvider(accentColor)
+    val fillRes = GlassThemePreset.widgetFillRes(cornerStyle, transparencyPercent, isLightMode)
     val frameRes = theme.widgetFrameRes(cornerStyle)
-    val iconPillRes = GlassThemePreset.widgetIconPillRes()
+    val iconPillRes = GlassThemePreset.widgetIconPillRes(isLightMode)
 
     if (tasks.isEmpty()) {
         Box(
@@ -170,7 +180,7 @@ private fun MinimizedGlassWidgetStack(
                         modifier = GlanceModifier
                             .width(4.dp)
                             .height(22.dp)
-                            .background(theme.accentColor)
+                            .background(accentColor)
                             .cornerRadius(2.dp),
                         content = {},
                     )
@@ -220,7 +230,7 @@ private fun MinimizedGlassWidgetStack(
             val checkTint = if (task.isCompleted) {
                 accentProvider
             } else {
-                ColorProvider(Color(0xCC94A3B8))
+                ColorProvider(uncheckedColor)
             }
             val buttonOverhead = if (index == 0) {
                 if (isManuallyMinimized) 86.dp else 44.dp
@@ -228,9 +238,10 @@ private fun MinimizedGlassWidgetStack(
                 0.dp
             }
             val hasTag = task.tag != TaskTag.NONE
+            val tagColor = task.tag.displayColor(isLightMode)
             val tagOverhead = if (hasTag) 9.dp else 0.dp
             val maxTextWidth = (widgetWidth - 68.dp - buttonOverhead - tagOverhead).coerceAtLeast(80.dp)
-            val strikeProvider = if (hasTag) ColorProvider(task.tag.color) else accentProvider
+            val strikeProvider = if (hasTag) ColorProvider(tagColor) else accentProvider
 
             Column(modifier = GlanceModifier.fillMaxWidth()) {
                 if (index > 0) {
@@ -250,14 +261,19 @@ private fun MinimizedGlassWidgetStack(
                             .padding(horizontal = 10.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val checkAction = if (!task.isCompleted && celebrationEnabled) {
+                            actionStartActivity<CelebrationOverlayActivity>(
+                                actionParametersOf(CelebrationOverlayActivity.KEY_TASK_ID to task.id)
+                            )
+                        } else {
+                            actionRunCallback<ToggleTaskAction>(
+                                actionParametersOf(ToggleTaskAction.KEY_TASK_ID to task.id)
+                            )
+                        }
                         Box(
                             modifier = GlanceModifier
                                 .size(38.dp)
-                                .clickable(
-                                    actionRunCallback<ToggleTaskAction>(
-                                        actionParametersOf(ToggleTaskAction.KEY_TASK_ID to task.id)
-                                    )
-                                ),
+                                .clickable(checkAction),
                             contentAlignment = Alignment.Center,
                         ) {
                             Image(
@@ -278,7 +294,7 @@ private fun MinimizedGlassWidgetStack(
                                 modifier = GlanceModifier
                                     .width(3.dp)
                                     .height(16.dp)
-                                    .background(task.tag.color)
+                                    .background(tagColor)
                                     .cornerRadius(1.5.dp),
                                 content = {},
                             )
@@ -367,23 +383,25 @@ private fun MinimizedExpandButton(
 @Composable
 private fun ExpandedGlassWidgetCard(
     theme: GlassThemePreset,
+    isLightMode: Boolean,
     transparencyPercent: Int,
     cornerStyle: WidgetCornerStyle,
     strikeoutStyle: StrikeoutStyle,
+    celebrationEnabled: Boolean,
     widgetWidth: Dp,
     tasks: List<TodoTaskEntity>,
     activeCount: Int,
     isWide: Boolean,
 ) {
-    val primaryText = ColorProvider(Color(0xFFF8FAFC))
-    val mutedText = ColorProvider(Color(0xFFCBD5E1))
-    val accentProvider = ColorProvider(theme.accentColor)
+    val primaryText = ColorProvider(if (isLightMode) Color(0xFF0F172A) else Color(0xFFF8FAFC))
+    val mutedText = ColorProvider(if (isLightMode) Color(0xFF475569) else Color(0xFFCBD5E1))
+    val accentProvider = ColorProvider(theme.accentColor(isLightMode))
 
-    val fillRes = GlassThemePreset.widgetFillRes(cornerStyle, transparencyPercent)
+    val fillRes = GlassThemePreset.widgetFillRes(cornerStyle, transparencyPercent, isLightMode)
     val frameRes = theme.widgetFrameRes(cornerStyle)
-    val addBarRes = GlassThemePreset.widgetAddBarRes(cornerStyle)
-    val itemRes = GlassThemePreset.widgetItemRes(cornerStyle)
-    val iconPillRes = GlassThemePreset.widgetIconPillRes()
+    val addBarRes = GlassThemePreset.widgetAddBarRes(cornerStyle, isLightMode)
+    val itemRes = GlassThemePreset.widgetItemRes(cornerStyle, isLightMode)
+    val iconPillRes = GlassThemePreset.widgetIconPillRes(isLightMode)
     val maxRowTextWidth = (widgetWidth - 88.dp).coerceAtLeast(100.dp)
 
     Box(
@@ -531,8 +549,10 @@ private fun ExpandedGlassWidgetCard(
                         WidgetTaskRow(
                             task = task,
                             theme = theme,
+                            isLightMode = isLightMode,
                             itemRes = itemRes,
                             strikeoutStyle = strikeoutStyle,
+                            celebrationEnabled = celebrationEnabled,
                             maxTextWidth = maxRowTextWidth,
                         )
                     }
@@ -546,22 +566,34 @@ private fun ExpandedGlassWidgetCard(
 private fun WidgetTaskRow(
     task: TodoTaskEntity,
     theme: GlassThemePreset,
+    isLightMode: Boolean,
     itemRes: Int,
     strikeoutStyle: StrikeoutStyle,
+    celebrationEnabled: Boolean,
     maxTextWidth: Dp,
 ) {
-    val activeText = ColorProvider(Color(0xFFF8FAFC))
-    val doneText = ColorProvider(Color(0xFF94A3B8))
-    val accentProvider = ColorProvider(theme.accentColor)
+    val activeText = ColorProvider(if (isLightMode) Color(0xFF0F172A) else Color(0xFFF8FAFC))
+    val doneText = ColorProvider(if (isLightMode) Color(0xFF64748B) else Color(0xFF94A3B8))
+    val accentProvider = ColorProvider(theme.accentColor(isLightMode))
     val checkTint = if (task.isCompleted) {
         accentProvider
     } else {
-        ColorProvider(Color(0xCC94A3B8))
+        ColorProvider(if (isLightMode) Color(0xCC475569) else Color(0xCC94A3B8))
     }
 
     val hasTag = task.tag != TaskTag.NONE
-    val strikeProvider = if (hasTag) ColorProvider(task.tag.color) else accentProvider
+    val tagColor = task.tag.displayColor(isLightMode)
+    val strikeProvider = if (hasTag) ColorProvider(tagColor) else accentProvider
     val effectiveMaxTextWidth = if (hasTag) (maxTextWidth - 9.dp).coerceAtLeast(80.dp) else maxTextWidth
+    val checkAction = if (!task.isCompleted && celebrationEnabled) {
+        actionStartActivity<CelebrationOverlayActivity>(
+            actionParametersOf(CelebrationOverlayActivity.KEY_TASK_ID to task.id)
+        )
+    } else {
+        actionRunCallback<ToggleTaskAction>(
+            actionParametersOf(ToggleTaskAction.KEY_TASK_ID to task.id)
+        )
+    }
 
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         Row(
@@ -574,11 +606,7 @@ private fun WidgetTaskRow(
             Box(
                 modifier = GlanceModifier
                     .size(38.dp)
-                    .clickable(
-                        actionRunCallback<ToggleTaskAction>(
-                            actionParametersOf(ToggleTaskAction.KEY_TASK_ID to task.id)
-                        )
-                    ),
+                    .clickable(checkAction),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
@@ -597,7 +625,7 @@ private fun WidgetTaskRow(
                     modifier = GlanceModifier
                         .width(3.dp)
                         .height(16.dp)
-                        .background(task.tag.color)
+                        .background(tagColor)
                         .cornerRadius(1.5.dp),
                     content = {},
                 )

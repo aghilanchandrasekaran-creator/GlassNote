@@ -14,8 +14,13 @@ import com.example.model.GlassThemePreset
 import com.example.model.StrikeoutStyle
 import com.example.model.TaskTag
 import com.example.model.WidgetCornerStyle
+import com.example.ui.celebration.CelebrationOverlayActivity
+import com.example.ui.components.CelebrationEvent
+import com.example.ui.components.buildMotivationalWinCopy
 import com.example.ui.quickadd.QuickAddActivity
 import com.example.util.LauncherIconManager
+import com.example.util.SoundEffectPlayer
+import com.example.util.StrikeoutHaptics
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -23,6 +28,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -213,6 +219,149 @@ class ExampleRobolectricTest {
             putExtra(QuickAddActivity.EXTRA_TASK_ID, 42L)
         }
         ActivityScenario.launch<QuickAddActivity>(editIntent).use { scenario ->
+            scenario.onActivity { activity ->
+                assertFalse(activity.isFinishing)
+            }
+        }
+    }
+
+    @Test
+    fun `completion celebration toggle persists and completeTask stays idempotent`() = runTest {
+        assertTrue(repository.getPreferencesOnce().completionCelebrationEnabled)
+
+        repository.setCompletionCelebrationEnabled(false)
+        assertFalse(repository.getPreferencesOnce().completionCelebrationEnabled)
+        assertEquals(1, syncCount)
+
+        repository.setCompletionCelebrationEnabled(true)
+        assertTrue(repository.getPreferencesOnce().completionCelebrationEnabled)
+        assertEquals(2, syncCount)
+
+        assertTrue(repository.addTask("College fees payment", TaskTag.FINANCE))
+        val taskId = repository.getAllTasksOnce().first().id
+        val completed = repository.completeTask(taskId)
+        assertTrue(completed?.isCompleted == true)
+        assertTrue(repository.getTaskById(taskId)?.isCompleted == true)
+        assertEquals(4, syncCount)
+
+        // Calling completeTask on an already-completed task leaves it completed without redundant sync
+        val alreadyDone = repository.completeTask(taskId)
+        assertTrue(alreadyDone?.isCompleted == true)
+        assertEquals(4, syncCount)
+    }
+
+    @Test
+    fun `motivational win copy reflects remaining tasks and all-clear state and overlay launches`() {
+        val partialWin = buildMotivationalWinCopy(
+            CelebrationEvent(
+                eventId = 101L,
+                taskTitle = "College fees payment",
+                tag = TaskTag.FINANCE,
+                remainingActiveCount = 2,
+            )
+        )
+        assertFalse(partialWin.allClear)
+        assertTrue(partialWin.message.contains("College fees payment"))
+        assertTrue(partialWin.message.contains("2"))
+
+        val finalWin = buildMotivationalWinCopy(
+            CelebrationEvent(
+                eventId = 102L,
+                taskTitle = "College fees payment",
+                tag = TaskTag.FINANCE,
+                remainingActiveCount = 0,
+            )
+        )
+        assertTrue(finalWin.allClear)
+        assertTrue(finalWin.message.contains("College fees payment"))
+
+        val overlayIntent = Intent(context, CelebrationOverlayActivity::class.java).apply {
+            putExtra(CelebrationOverlayActivity.EXTRA_TASK_ID, 42L)
+        }
+        ActivityScenario.launch<CelebrationOverlayActivity>(overlayIntent).use { scenario ->
+            scenario.onActivity { activity ->
+                assertFalse(activity.isFinishing)
+            }
+        }
+    }
+
+    @Test
+    fun `strikeout vibration preference persists and haptics trigger safely`() = runTest {
+        assertTrue(repository.getPreferencesOnce().strikeoutVibrationEnabled)
+
+        repository.setStrikeoutVibrationEnabled(false)
+        assertFalse(repository.getPreferencesOnce().strikeoutVibrationEnabled)
+
+        repository.setStrikeoutVibrationEnabled(true)
+        assertTrue(repository.getPreferencesOnce().strikeoutVibrationEnabled)
+
+        StrikeoutHaptics.playStrikeoutFeel(context)
+    }
+
+    @Test
+    fun `completion sound preference persists mute state and sound player runs safely`() = runTest {
+        assertTrue(repository.getPreferencesOnce().completionSoundEnabled)
+
+        repository.setCompletionSoundEnabled(false)
+        assertFalse(repository.getPreferencesOnce().completionSoundEnabled)
+
+        repository.setCompletionSoundEnabled(true)
+        assertTrue(repository.getPreferencesOnce().completionSoundEnabled)
+
+        SoundEffectPlayer.playCheckOffChime(context)
+        SoundEffectPlayer.playUncheckTap(context)
+    }
+
+    @Test
+    fun `light mode preference syncs widget and resolves light mode resources and colors`() = runTest {
+        assertFalse(repository.getPreferencesOnce().isLightMode)
+
+        repository.setLightMode(true)
+        assertTrue(repository.getPreferencesOnce().isLightMode)
+        assertEquals(1, syncCount)
+
+        repository.setLightMode(false)
+        assertFalse(repository.getPreferencesOnce().isLightMode)
+        assertEquals(2, syncCount)
+
+        assertNotEquals(
+            GlassThemePreset.widgetFillRes(WidgetCornerStyle.ROUND, 20, isLightMode = false),
+            GlassThemePreset.widgetFillRes(WidgetCornerStyle.ROUND, 20, isLightMode = true),
+        )
+        assertNotEquals(
+            GlassThemePreset.widgetItemRes(WidgetCornerStyle.CRISP, isLightMode = false),
+            GlassThemePreset.widgetItemRes(WidgetCornerStyle.CRISP, isLightMode = true),
+        )
+        assertNotEquals(
+            GlassThemePreset.widgetAddBarRes(WidgetCornerStyle.SOFT, isLightMode = false),
+            GlassThemePreset.widgetAddBarRes(WidgetCornerStyle.SOFT, isLightMode = true),
+        )
+        assertNotEquals(
+            GlassThemePreset.widgetIconPillRes(isLightMode = false),
+            GlassThemePreset.widgetIconPillRes(isLightMode = true),
+        )
+        assertNotEquals(
+            GlassThemePreset.AMBER_STICKY.accentColor(isLightMode = false),
+            GlassThemePreset.AMBER_STICKY.accentColor(isLightMode = true),
+        )
+        assertNotEquals(
+            TaskTag.WORK.displayColor(isLightMode = false),
+            TaskTag.WORK.displayColor(isLightMode = true),
+        )
+    }
+
+    @Test
+    fun `main activity launches cleanly and continuous transparency values clamp and persist`() = runTest {
+        repository.setWidgetTransparency(43)
+        assertEquals(43, repository.getPreferencesOnce().widgetTransparency)
+
+        repository.setWidgetTransparency(150)
+        assertEquals(100, repository.getPreferencesOnce().widgetTransparency)
+
+        repository.setWidgetTransparency(-12)
+        assertEquals(0, repository.getPreferencesOnce().widgetTransparency)
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 assertFalse(activity.isFinishing)
             }

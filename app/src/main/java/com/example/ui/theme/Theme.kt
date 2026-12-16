@@ -1,11 +1,15 @@
 package com.example.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.model.GlassThemePreset
 
 private val GlassNoteShapes = Shapes(
@@ -14,31 +18,64 @@ private val GlassNoteShapes = Shapes(
     large = RoundedCornerShape(24.dp),
 )
 
+val LocalGlassPalette = staticCompositionLocalOf { DarkGlassPalette }
+
+val MaterialTheme.glass: GlassNotePalette
+    @Composable
+    @ReadOnlyComposable
+    get() = LocalGlassPalette.current
+
 @Composable
 fun GlassNoteTheme(
     activePreset: GlassThemePreset = GlassThemePreset.AMBER_STICKY,
+    isLightMode: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = darkColorScheme(
-        primary = activePreset.accentColor,
-        onPrimary = activePreset.badgeTextColor,
-        secondary = activePreset.accentColor.copy(alpha = 0.85f),
-        onSecondary = activePreset.badgeTextColor,
-        background = ObsidianBackground,
-        onBackground = TextPrimary,
-        surface = ObsidianSurface,
-        onSurface = TextPrimary,
-        surfaceVariant = ObsidianSurfaceVariant,
-        onSurfaceVariant = TextSecondary,
-        outline = activePreset.borderColor,
-        outlineVariant = GlassBorderSubtle,
-        error = DangerRose,
-    )
+    val palette = if (isLightMode) LightGlassPalette else DarkGlassPalette
+    val accent = activePreset.accentColor(isLightMode)
+    val onAccent = activePreset.badgeTextColor(isLightMode)
+    val outline = activePreset.borderColor(isLightMode)
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = GlassNoteTypography,
-        shapes = GlassNoteShapes,
-        content = content,
-    )
+    val colorScheme = if (isLightMode) {
+        lightColorScheme(
+            primary = accent,
+            onPrimary = onAccent,
+            secondary = accent.copy(alpha = 0.85f),
+            onSecondary = onAccent,
+            background = palette.canvasBackground,
+            onBackground = palette.textPrimary,
+            surface = palette.surface,
+            onSurface = palette.textPrimary,
+            surfaceVariant = palette.surfaceVariant,
+            onSurfaceVariant = palette.textSecondary,
+            outline = outline,
+            outlineVariant = palette.glassBorderSubtle,
+            error = palette.danger,
+        )
+    } else {
+        darkColorScheme(
+            primary = accent,
+            onPrimary = onAccent,
+            secondary = accent.copy(alpha = 0.85f),
+            onSecondary = onAccent,
+            background = palette.canvasBackground,
+            onBackground = palette.textPrimary,
+            surface = palette.surface,
+            onSurface = palette.textPrimary,
+            surfaceVariant = palette.surfaceVariant,
+            onSurfaceVariant = palette.textSecondary,
+            outline = outline,
+            outlineVariant = palette.glassBorderSubtle,
+            error = palette.danger,
+        )
+    }
+
+    CompositionLocalProvider(LocalGlassPalette provides palette) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = GlassNoteTypography,
+            shapes = GlassNoteShapes,
+            content = content,
+        )
+    }
 }

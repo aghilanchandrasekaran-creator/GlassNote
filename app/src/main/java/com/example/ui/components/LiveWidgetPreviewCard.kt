@@ -48,9 +48,7 @@ import com.example.model.GlassThemePreset
 import com.example.model.StrikeoutStyle
 import com.example.model.TaskTag
 import com.example.model.WidgetCornerStyle
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.glass
 
 @Composable
 fun LiveWidgetPreviewCard(
@@ -62,12 +60,14 @@ fun LiveWidgetPreviewCard(
     tasks: List<TodoTaskEntity>,
     isMinimized: Boolean,
     showCompletedInWidget: Boolean,
+    celebrationEnabled: Boolean,
     onToggleMinimized: () -> Unit,
     onToggleTask: (Long) -> Unit,
     onEditTask: (Long) -> Unit,
     onQuickAddClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = MaterialTheme.glass
     val activeCorner = if (isMinimized) minimizedCornerStyle else expandedCornerStyle
     val outerCornerDp by animateDpAsState(
         targetValue = activeCorner.outerCornerDp,
@@ -87,16 +87,16 @@ fun LiveWidgetPreviewCard(
         label = "preview_fill_alpha",
     )
     val animatedBorder by animateColorAsState(
-        targetValue = theme.borderColor,
+        targetValue = theme.borderColor(palette.isLight),
         animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "preview_border",
     )
     val animatedAccent by animateColorAsState(
-        targetValue = theme.accentColor,
+        targetValue = theme.accentColor(palette.isLight),
         animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "preview_accent",
     )
-    val animatedFill = theme.glassFillColor.copy(alpha = animatedFillAlpha)
+    val animatedFill = theme.glassFillColor(palette.isLight).copy(alpha = animatedFillAlpha)
 
     val activeCount = remember(tasks) { tasks.count { !it.isCompleted } }
     val previewTasks = remember(tasks, showCompletedInWidget) {
@@ -146,7 +146,7 @@ fun LiveWidgetPreviewCard(
                         Text(
                             text = "No tasks yet",
                             style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary,
+                            color = palette.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -187,10 +187,15 @@ fun LiveWidgetPreviewCard(
                                 AnimatedGlassCheckbox(
                                     checked = task.isCompleted,
                                     accentColor = animatedAccent,
+                                    celebrationEnabled = celebrationEnabled,
                                 )
                             }
                             Spacer(modifier = Modifier.width(6.dp))
-                            val taskTagColor = if (task.tag != TaskTag.NONE) task.tag.color else animatedAccent
+                            val taskTagColor = if (task.tag != TaskTag.NONE) {
+                                task.tag.displayColor(palette.isLight)
+                            } else {
+                                animatedAccent
+                            }
                             if (task.tag != TaskTag.NONE) {
                                 Box(
                                     modifier = Modifier
@@ -213,8 +218,9 @@ fun LiveWidgetPreviewCard(
                                     isCompleted = task.isCompleted,
                                     strikeoutStyle = strikeoutStyle,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = if (task.isCompleted) TextMuted else TextPrimary,
+                                    color = if (task.isCompleted) palette.textMuted else palette.textPrimary,
                                     strikeColor = taskTagColor,
+                                    celebrationEnabled = celebrationEnabled,
                                 )
                             }
                             if (index == 0) {
@@ -232,7 +238,7 @@ fun LiveWidgetPreviewCard(
                     Text(
                         text = "+${previewTasks.size - 3} more stacked bars on home screen",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted,
+                        color = palette.textMuted,
                         modifier = Modifier.padding(start = 10.dp),
                     )
                 }
@@ -259,7 +265,7 @@ fun LiveWidgetPreviewCard(
                     .weight(1f)
                     .height(44.dp)
                     .clip(innerShape)
-                    .background(Color(0x14FFFFFF))
+                    .background(palette.pillBackground)
                     .border(
                         width = 0.75.dp,
                         color = animatedBorder.copy(alpha = 0.55f),
@@ -280,7 +286,7 @@ fun LiveWidgetPreviewCard(
                 Text(
                     text = "Add a task…",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    color = palette.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -308,10 +314,10 @@ fun LiveWidgetPreviewCard(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(RoundedCornerShape(11.dp))
-                        .background(Color(0x1CFFFFFF))
+                        .background(palette.pillBackground)
                         .border(
                             width = 0.85.dp,
-                            color = Color(0x28FFFFFF),
+                            color = palette.pillBorder,
                             shape = RoundedCornerShape(11.dp),
                         ),
                     contentAlignment = Alignment.Center,
@@ -319,7 +325,7 @@ fun LiveWidgetPreviewCard(
                     Icon(
                         imageVector = Icons.Rounded.ExpandLess,
                         contentDescription = stringResource(R.string.cd_minimize_widget),
-                        tint = TextPrimary,
+                        tint = palette.textPrimary,
                         modifier = Modifier.size(19.dp),
                     )
                 }
@@ -332,10 +338,10 @@ fun LiveWidgetPreviewCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(innerShape)
-                        .background(Color(0x12FFFFFF))
+                        .background(palette.pillBackground)
                         .border(
                             width = 0.85.dp,
-                            color = Color(0x1FFFFFFF),
+                            color = palette.pillBorder,
                             shape = innerShape,
                         )
                         .clickable(onClick = onQuickAddClick)
@@ -345,7 +351,7 @@ fun LiveWidgetPreviewCard(
                     Text(
                         text = "Tap above to add your first home screen note",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
+                        color = palette.textSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -358,10 +364,10 @@ fun LiveWidgetPreviewCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(innerShape)
-                                    .background(Color(0x12FFFFFF))
+                                    .background(palette.pillBackground)
                                     .border(
                                         width = 0.85.dp,
-                                        color = Color(0x1FFFFFFF),
+                                        color = palette.pillBorder,
                                         shape = innerShape,
                                     )
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -377,9 +383,14 @@ fun LiveWidgetPreviewCard(
                                     AnimatedGlassCheckbox(
                                         checked = task.isCompleted,
                                         accentColor = animatedAccent,
+                                        celebrationEnabled = celebrationEnabled,
                                     )
                                 }
-                                val taskTagColor = if (task.tag != TaskTag.NONE) task.tag.color else animatedAccent
+                                val taskTagColor = if (task.tag != TaskTag.NONE) {
+                                    task.tag.displayColor(palette.isLight)
+                                } else {
+                                    animatedAccent
+                                }
                                 if (task.tag != TaskTag.NONE) {
                                     Box(
                                         modifier = Modifier
@@ -402,8 +413,9 @@ fun LiveWidgetPreviewCard(
                                         isCompleted = task.isCompleted,
                                         strikeoutStyle = strikeoutStyle,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = if (task.isCompleted) TextMuted else TextPrimary,
+                                        color = if (task.isCompleted) palette.textMuted else palette.textPrimary,
                                         strikeColor = taskTagColor,
+                                        celebrationEnabled = celebrationEnabled,
                                     )
                                 }
                             }
@@ -413,7 +425,7 @@ fun LiveWidgetPreviewCard(
                         Text(
                             text = "+${previewTasks.size - 3} more scrollable on home screen",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextMuted,
+                            color = palette.textMuted,
                             modifier = Modifier.padding(start = 6.dp, top = 2.dp),
                         )
                     }
@@ -430,6 +442,7 @@ private fun PreviewActionButtons(
     onToggleMinimized: () -> Unit,
     onQuickAddClick: () -> Unit,
 ) {
+    val palette = MaterialTheme.glass
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
@@ -443,10 +456,10 @@ private fun PreviewActionButtons(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(RoundedCornerShape(11.dp))
-                    .background(Color(0x1CFFFFFF))
+                    .background(palette.pillBackground)
                     .border(
                         width = 0.85.dp,
-                        color = Color(0x28FFFFFF),
+                        color = palette.pillBorder,
                         shape = RoundedCornerShape(11.dp),
                     ),
                 contentAlignment = Alignment.Center,
@@ -456,7 +469,7 @@ private fun PreviewActionButtons(
                     contentDescription = stringResource(
                         if (isMinimized) R.string.cd_maximize_widget else R.string.cd_minimize_widget
                     ),
-                    tint = TextPrimary,
+                    tint = palette.textPrimary,
                     modifier = Modifier.size(19.dp),
                 )
             }

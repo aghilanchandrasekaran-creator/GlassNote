@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <application
         android:name=".GlassNoteApplication"
         android:allowBackup="true"
@@ -169,6 +171,16 @@
             android:taskAffinity=".quickadd"
             android:theme="@style/Theme.GlassNote.QuickAddOverlay"
             android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+
+        <activity
+            android:name=".ui.celebration.CelebrationOverlayActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:finishOnTaskLaunch="true"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:taskAffinity=".celebration"
+            android:theme="@style/Theme.GlassNote.CelebrationOverlay" />
 
         <receiver
             android:name=".widget.GlassNoteWidgetReceiver"

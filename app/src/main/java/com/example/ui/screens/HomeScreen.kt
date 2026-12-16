@@ -6,7 +6,9 @@ import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -47,7 +49,10 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,9 +64,12 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -70,18 +78,17 @@ import com.example.model.StrikeoutStyle
 import com.example.model.TaskTag
 import com.example.model.WidgetCornerStyle
 import com.example.ui.components.CategoryFilterBar
+import com.example.ui.components.CelebrationEvent
+import com.example.ui.components.CelebrationHostOverlay
 import com.example.ui.components.CustomizeSectionCard
 import com.example.ui.components.FloatingQuickAddDock
 import com.example.ui.components.LiveWidgetPreviewCard
 import com.example.ui.components.TaskItemCard
-import com.example.ui.theme.GlassBorderSubtle
-import com.example.ui.theme.GlassSurface
-import com.example.ui.theme.ObsidianBackground
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.glass
 import com.example.ui.viewmodel.GlassNoteUiState
 import com.example.util.LauncherIconManager
+import com.example.util.SoundEffectPlayer
+import com.example.util.StrikeoutHaptics
 import com.example.widget.GlassNoteWidgetReceiver
 import kotlinx.coroutines.launch
 
@@ -96,38 +103,96 @@ fun HomeScreen(
     onDeleteTask: (Long) -> Unit,
     onClearCompleted: () -> Unit,
     onSelectTheme: (GlassThemePreset) -> Unit,
+    onSetLightMode: (Boolean) -> Unit,
     onSelectTransparency: (Int) -> Unit,
     onSelectMinimizedCornerStyle: (WidgetCornerStyle) -> Unit,
     onSelectExpandedCornerStyle: (WidgetCornerStyle) -> Unit,
     onSelectStrikeoutStyle: (StrikeoutStyle) -> Unit,
+    onToggleCompletionCelebration: (Boolean) -> Unit,
+    onToggleStrikeoutVibration: (Boolean) -> Unit,
+    onToggleCompletionSound: (Boolean) -> Unit,
     onToggleWidgetMinimized: () -> Unit,
     onToggleShowCompletedInWidget: (Boolean) -> Unit,
     onLaunchQuickAddOverlay: () -> Unit,
+    onTransparencyPeekChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var draftTask by remember { mutableStateOf("") }
     var draftTag by remember { mutableStateOf(TaskTag.NONE) }
+    var activeCelebration by remember { mutableStateOf<CelebrationEvent?>(null) }
+
+    var isScrubbingTransparency by remember { mutableStateOf(false) }
+    var scrubPreviewPercent by remember(uiState.preferences.widgetTransparency) {
+        mutableIntStateOf(uiState.preferences.widgetTransparency)
+    }
+    var sliderCenterY by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    var rootHeightPx by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(isScrubbingTransparency) {
+        onTransparencyPeekChanged(isScrubbingTransparency)
+    }
+
+    val chromeAlpha by animateFloatAsState(
+        targetValue = if (isScrubbingTransparency) 0f else 1f,
+        animationSpec = tween(durationMillis = if (isScrubbingTransparency) 160 else 240),
+        label = "home_chrome_alpha",
+    )
+
+    val palette = MaterialTheme.glass
+    val isLightMode = uiState.preferences.isLightMode
+    val celebrationEnabled = uiState.preferences.completionCelebrationEnabled
+    val vibrationEnabled = uiState.preferences.strikeoutVibrationEnabled
+    val soundEnabled = uiState.preferences.completionSoundEnabled
+    LaunchedEffect(celebrationEnabled) {
+        if (!celebrationEnabled) {
+            activeCelebration = null
+        }
+    }
+
+    val handleToggleTask: (Long) -> Unit = { taskId ->
+        val target = uiState.tasks.firstOrNull { it.id == taskId }
+        if (target != null && !target.isCompleted) {
+            if (vibrationEnabled) {
+                StrikeoutHaptics.playStrikeoutFeel(context)
+            }
+            if (soundEnabled) {
+                SoundEffectPlayer.playCheckOffChime(context)
+            }
+            if (celebrationEnabled) {
+                activeCelebration = CelebrationEvent(
+                    eventId = System.nanoTime(),
+                    taskTitle = target.title,
+                    tag = target.tag,
+                    remainingActiveCount = (uiState.activeCount - 1).coerceAtLeast(0),
+                )
+            }
+        } else if (target != null && target.isCompleted && soundEnabled) {
+            SoundEffectPlayer.playUncheckTap(context)
+        }
+        onToggleTask(taskId)
+    }
 
     val activePreset = uiState.preferences.themePreset
     val animatedGlow by animateColorAsState(
-        targetValue = activePreset.accentGlowColor,
+        targetValue = activePreset.accentGlowColor(isLightMode),
         animationSpec = spring(stiffness = Spring.StiffnessVeryLow),
         label = "ambient_glow",
     )
     val animatedAccent by animateColorAsState(
-        targetValue = activePreset.accentColor,
+        targetValue = activePreset.accentColor(isLightMode),
         label = "screen_accent",
     )
 
     Scaffold(
-        containerColor = ObsidianBackground,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
+                    .graphicsLayer { alpha = chromeAlpha }
                     .navigationBarsPadding()
                     .padding(bottom = 84.dp),
             )
@@ -136,13 +201,15 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ObsidianBackground),
+                .onSizeChanged { rootHeightPx = it.height.toFloat() }
+                .background(palette.canvasBackground.copy(alpha = chromeAlpha)),
             contentAlignment = Alignment.TopCenter,
         ) {
             // Subtle ambient radial glass aura matching selected theme color
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer { alpha = chromeAlpha }
                     .drawWithCache {
                         val glowCenter = Offset(size.width * 0.25f, size.height * 0.08f)
                         val glowRadius = size.maxDimension * 0.55f
@@ -171,6 +238,7 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .graphicsLayer { alpha = chromeAlpha }
                         .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -182,7 +250,7 @@ fun HomeScreen(
                         Text(
                             text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.headlineMedium,
-                            color = TextPrimary,
+                            color = palette.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -205,8 +273,12 @@ fun HomeScreen(
                         modifier = Modifier
                             .height(48.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(GlassSurface)
-                            .border(1.dp, activePreset.borderColor, RoundedCornerShape(16.dp))
+                            .background(palette.glassSurface)
+                            .border(
+                                1.dp,
+                                activePreset.borderColor(isLightMode),
+                                RoundedCornerShape(16.dp),
+                            )
                             .clickable {
                                 requestPinWidget(
                                     context = context,
@@ -229,7 +301,7 @@ fun HomeScreen(
                         Text(
                             text = stringResource(R.string.action_pin_widget),
                             style = MaterialTheme.typography.labelLarge,
-                            color = TextPrimary,
+                            color = palette.textPrimary,
                             maxLines = 1,
                         )
                     }
@@ -244,7 +316,11 @@ fun HomeScreen(
                 ) {
                     // Live Interactive Widget Preview + Show Completed Switch
                     item(key = "widget_preview") {
-                        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 20.dp)
+                                .graphicsLayer { alpha = chromeAlpha },
+                        ) {
                             LiveWidgetPreviewCard(
                                 theme = activePreset,
                                 widgetTransparency = uiState.preferences.widgetTransparency,
@@ -254,8 +330,9 @@ fun HomeScreen(
                                 tasks = uiState.tasks,
                                 isMinimized = uiState.preferences.isWidgetMinimized,
                                 showCompletedInWidget = uiState.preferences.showCompletedInWidget,
+                                celebrationEnabled = celebrationEnabled,
                                 onToggleMinimized = onToggleWidgetMinimized,
-                                onToggleTask = onToggleTask,
+                                onToggleTask = handleToggleTask,
                                 onEditTask = onEditTask,
                                 onQuickAddClick = onLaunchQuickAddOverlay,
                             )
@@ -266,8 +343,8 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(GlassSurface)
-                                    .border(1.dp, GlassBorderSubtle, RoundedCornerShape(16.dp))
+                                    .background(palette.glassSurface)
+                                    .border(1.dp, palette.glassBorderSubtle, RoundedCornerShape(16.dp))
                                     .clickable {
                                         onToggleShowCompletedInWidget(
                                             !uiState.preferences.showCompletedInWidget
@@ -280,7 +357,7 @@ fun HomeScreen(
                                 Text(
                                     text = "Show completed in widget",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary,
+                                    color = palette.textSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
@@ -291,11 +368,11 @@ fun HomeScreen(
                                     checked = uiState.preferences.showCompletedInWidget,
                                     onCheckedChange = onToggleShowCompletedInWidget,
                                     colors = SwitchDefaults.colors(
-                                        checkedThumbColor = activePreset.badgeTextColor,
+                                        checkedThumbColor = activePreset.badgeTextColor(isLightMode),
                                         checkedTrackColor = animatedAccent,
-                                        uncheckedThumbColor = TextSecondary,
-                                        uncheckedTrackColor = Color(0x26FFFFFF),
-                                        uncheckedBorderColor = GlassBorderSubtle,
+                                        uncheckedThumbColor = palette.textSecondary,
+                                        uncheckedTrackColor = palette.inactiveSwitchTrack,
+                                        uncheckedBorderColor = palette.glassBorderSubtle,
                                     ),
                                     modifier = Modifier.testTag("toggle_show_completed_chip"),
                                 )
@@ -308,31 +385,49 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(18.dp))
                         CustomizeSectionCard(
                             selectedTheme = activePreset,
+                            isLightMode = isLightMode,
                             widgetTransparency = uiState.preferences.widgetTransparency,
                             minimizedCornerStyle = uiState.preferences.minimizedCornerStyle,
                             expandedCornerStyle = uiState.preferences.expandedCornerStyle,
                             strikeoutStyle = uiState.preferences.strikeoutStyle,
+                            completionCelebrationEnabled = celebrationEnabled,
+                            strikeoutVibrationEnabled = vibrationEnabled,
+                            completionSoundEnabled = soundEnabled,
+                            isScrubbingTransparency = isScrubbingTransparency,
+                            chromeAlpha = chromeAlpha,
                             onSelectTheme = onSelectTheme,
+                            onSetLightMode = onSetLightMode,
                             onSelectTransparency = onSelectTransparency,
+                            onTransparencyScrubChanged = { scrubbing, live ->
+                                isScrubbingTransparency = scrubbing
+                                scrubPreviewPercent = live
+                            },
+                            onTransparencyBoundsYChanged = { centerY ->
+                                sliderCenterY = centerY
+                            },
                             onSelectMinimizedCornerStyle = onSelectMinimizedCornerStyle,
                             onSelectExpandedCornerStyle = onSelectExpandedCornerStyle,
                             onSelectStrikeoutStyle = onSelectStrikeoutStyle,
+                            onToggleCompletionCelebration = onToggleCompletionCelebration,
+                            onToggleStrikeoutVibration = onToggleStrikeoutVibration,
+                            onToggleCompletionSound = onToggleCompletionSound,
                         )
                         Spacer(modifier = Modifier.height(22.dp))
                     }
 
                     // Checklist Section Header + Category Filters
                     item(key = "tasks_header") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 22.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                        Column(modifier = Modifier.graphicsLayer { alpha = chromeAlpha }) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 22.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                             Text(
                                 text = "CHECKLIST",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TextMuted,
+                                color = palette.textMuted,
                                 modifier = Modifier.weight(1f),
                             )
                             AnimatedVisibility(
@@ -366,6 +461,7 @@ fun HomeScreen(
                             },
                         )
                         Spacer(modifier = Modifier.height(8.dp))
+                        }
                     }
 
                     // Empty State or Filtered Task Items
@@ -374,10 +470,11 @@ fun HomeScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .graphicsLayer { alpha = chromeAlpha }
                                     .padding(horizontal = 20.dp, vertical = 12.dp)
                                     .clip(RoundedCornerShape(22.dp))
-                                    .background(GlassSurface)
-                                    .border(1.dp, GlassBorderSubtle, RoundedCornerShape(22.dp))
+                                    .background(palette.glassSurface)
+                                    .border(1.dp, palette.glassBorderSubtle, RoundedCornerShape(22.dp))
                                     .padding(vertical = 30.dp, horizontal = 24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
@@ -385,7 +482,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .clip(CircleShape)
-                                        .background(activePreset.accentGlowColor),
+                                        .background(activePreset.accentGlowColor(isLightMode)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
@@ -399,13 +496,13 @@ fun HomeScreen(
                                 Text(
                                     text = "A clean slate",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = TextPrimary,
+                                    color = palette.textPrimary,
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = "Jot a note below or pin GlassNote to your home screen for instant check-offs.",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary,
+                                    color = palette.textSecondary,
                                 )
                             }
                         }
@@ -415,23 +512,24 @@ fun HomeScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .graphicsLayer { alpha = chromeAlpha }
                                     .padding(horizontal = 20.dp, vertical = 12.dp)
                                     .clip(RoundedCornerShape(22.dp))
-                                    .background(GlassSurface)
-                                    .border(1.dp, GlassBorderSubtle, RoundedCornerShape(22.dp))
+                                    .background(palette.glassSurface)
+                                    .border(1.dp, palette.glassBorderSubtle, RoundedCornerShape(22.dp))
                                     .padding(vertical = 24.dp, horizontal = 20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Text(
                                     text = "No ${activeFilter.displayName} tasks",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = TextPrimary,
+                                    color = palette.textPrimary,
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = "Add a task below to tag it as ${activeFilter.displayName}, or view all tasks.",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary,
+                                    color = palette.textSecondary,
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                                 TextButton(
@@ -457,11 +555,13 @@ fun HomeScreen(
                                 task = task,
                                 accentColor = animatedAccent,
                                 strikeoutStyle = uiState.preferences.strikeoutStyle,
-                                onToggle = { onToggleTask(task.id) },
+                                celebrationEnabled = celebrationEnabled,
+                                onToggle = { handleToggleTask(task.id) },
                                 onEdit = { onEditTask(task.id) },
                                 onDelete = { onDeleteTask(task.id) },
                                 onSelectTag = { newTag -> onUpdateTaskTag(task.id, newTag) },
                                 modifier = Modifier
+                                    .graphicsLayer { alpha = chromeAlpha }
                                     .animateItem(
                                         fadeInSpec = spring(stiffness = Spring.StiffnessMediumLow),
                                         placementSpec = spring(
@@ -480,7 +580,8 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(ObsidianBackground)
+                        .graphicsLayer { alpha = chromeAlpha }
+                        .background(palette.canvasBackground)
                         .navigationBarsPadding()
                         .imePadding()
                         .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -500,6 +601,66 @@ fun HomeScreen(
                     )
                 }
             }
+
+            // Floating Home Screen Peek Preview while scrubbing transparency
+            val showPreviewAtTop = rootHeightPx <= 0f || sliderCenterY >= rootHeightPx * 0.42f
+            AnimatedVisibility(
+                visible = isScrubbingTransparency,
+                enter = fadeIn(tween(durationMillis = 150)),
+                exit = fadeOut(tween(durationMillis = 180)),
+                modifier = Modifier
+                    .align(if (showPreviewAtTop) Alignment.TopCenter else Alignment.BottomCenter)
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.testTag("peek_home_widget_preview"),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(palette.dockBackground.copy(alpha = 0.88f))
+                            .border(0.85.dp, activePreset.borderColor(isLightMode), CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = "${stringResource(R.string.transparency_peek_badge)} • $scrubPreviewPercent%",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = animatedAccent,
+                            maxLines = 1,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    LiveWidgetPreviewCard(
+                        theme = activePreset,
+                        widgetTransparency = scrubPreviewPercent,
+                        minimizedCornerStyle = uiState.preferences.minimizedCornerStyle,
+                        expandedCornerStyle = uiState.preferences.expandedCornerStyle,
+                        strikeoutStyle = uiState.preferences.strikeoutStyle,
+                        tasks = uiState.tasks,
+                        isMinimized = uiState.preferences.isWidgetMinimized,
+                        showCompletedInWidget = uiState.preferences.showCompletedInWidget,
+                        celebrationEnabled = celebrationEnabled,
+                        onToggleMinimized = {},
+                        onToggleTask = {},
+                        onEditTask = {},
+                        onQuickAddClick = {},
+                    )
+                }
+            }
+
+            CelebrationHostOverlay(
+                event = activeCelebration,
+                theme = activePreset,
+                onDismiss = { activeCelebration = null },
+                modifier = Modifier
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .fillMaxSize(),
+            )
         }
     }
 }
