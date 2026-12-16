@@ -22,14 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -131,7 +124,7 @@ fun CustomizeSectionCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Tune,
+                    painter = painterResource(R.drawable.ic_ui_tune),
                     contentDescription = null,
                     tint = animatedAccent,
                     modifier = Modifier.size(18.dp),
@@ -159,7 +152,9 @@ fun CustomizeSectionCard(
                 )
             }
             Icon(
-                imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                painter = painterResource(
+                    if (isExpanded) R.drawable.ic_ui_expand_less else R.drawable.ic_ui_expand_more
+                ),
                 contentDescription = if (isExpanded) "Collapse customize" else "Expand customize",
                 tint = palette.textSecondary,
                 modifier = Modifier.size(22.dp),
@@ -343,10 +338,10 @@ fun CustomizeSectionCard(
 
                     // 5. Completion Sound (with mute option)
                     CustomizeToggleRow(
-                        icon = if (completionSoundEnabled) {
-                            Icons.AutoMirrored.Rounded.VolumeUp
+                        iconRes = if (completionSoundEnabled) {
+                            R.drawable.ic_ui_volume_up
                         } else {
-                            Icons.AutoMirrored.Rounded.VolumeOff
+                            R.drawable.ic_ui_volume_off
                         },
                         title = stringResource(R.string.customize_sound_title),
                         subtitle = stringResource(
@@ -364,7 +359,7 @@ fun CustomizeSectionCard(
 
                     // 6. Strikeout Vibration (independent tactile toggle)
                     CustomizeToggleRow(
-                        icon = Icons.Rounded.Vibration,
+                        iconRes = R.drawable.ic_ui_vibration,
                         title = stringResource(R.string.customize_vibration_title),
                         subtitle = stringResource(R.string.customize_vibration_subtitle),
                         enabled = strikeoutVibrationEnabled,
@@ -378,7 +373,7 @@ fun CustomizeSectionCard(
 
                     // 7. Completion Celebration (confetti & motivational win note)
                     CustomizeToggleRow(
-                        icon = Icons.Rounded.AutoAwesome,
+                        iconRes = R.drawable.ic_ui_auto_awesome,
                         title = stringResource(R.string.customize_celebration_title),
                         subtitle = stringResource(R.string.customize_celebration_subtitle),
                         enabled = completionCelebrationEnabled,

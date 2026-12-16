@@ -25,10 +25,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -55,10 +53,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,7 +95,7 @@ internal fun AppearanceModeSelector(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         AppearanceTabPill(
-            icon = Icons.Rounded.DarkMode,
+            iconRes = R.drawable.ic_ui_dark_mode,
             label = stringResource(R.string.customize_mode_dark),
             selected = !isLightMode,
             accentColor = accentColor,
@@ -107,7 +105,7 @@ internal fun AppearanceModeSelector(
                 .testTag("appearance_mode_dark"),
         )
         AppearanceTabPill(
-            icon = Icons.Rounded.LightMode,
+            iconRes = R.drawable.ic_ui_light_mode,
             label = stringResource(R.string.customize_mode_light),
             selected = isLightMode,
             accentColor = accentColor,
@@ -121,7 +119,7 @@ internal fun AppearanceModeSelector(
 
 @Composable
 private fun AppearanceTabPill(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     label: String,
     selected: Boolean,
     accentColor: Color,
@@ -140,7 +138,7 @@ private fun AppearanceTabPill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(iconRes),
             contentDescription = null,
             tint = if (selected) accentColor else palette.textMuted,
             modifier = Modifier.size(16.dp),
@@ -161,7 +159,7 @@ private fun AppearanceTabPill(
 
 @Composable
 internal fun CustomizeToggleRow(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     title: String,
     subtitle: String,
     enabled: Boolean,
@@ -195,7 +193,7 @@ internal fun CustomizeToggleRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 tint = if (enabled) accentColor else palette.textMuted,
                 modifier = Modifier.size(18.dp),

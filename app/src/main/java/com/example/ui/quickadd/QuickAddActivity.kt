@@ -33,11 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +56,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -74,7 +70,6 @@ import com.example.R
 import com.example.data.local.WidgetPreferences
 import com.example.data.repository.TaskRepository
 import com.example.model.GlassThemePreset
-import com.example.model.StrikeoutStyle
 import com.example.model.TaskTag
 import com.example.model.WidgetCornerStyle
 import com.example.ui.components.TaskTagSelectorRow
@@ -325,7 +320,7 @@ private fun HomeScreenFloatingBar(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Check,
+                            painter = painterResource(R.drawable.ic_ui_check),
                             contentDescription = null,
                             tint = if (isCompleted) animatedAccent else palette.textSecondary,
                             modifier = Modifier.size(14.dp),
@@ -346,7 +341,7 @@ private fun HomeScreenFloatingBar(
                                 .testTag("quick_edit_delete_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
+                                painter = painterResource(R.drawable.ic_ui_delete_outline),
                                 contentDescription = stringResource(R.string.cd_delete_task),
                                 tint = palette.danger,
                                 modifier = Modifier.size(20.dp),
@@ -359,7 +354,7 @@ private fun HomeScreenFloatingBar(
                                 .testTag("quick_add_close_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                painter = painterResource(R.drawable.ic_ui_close),
                                 contentDescription = stringResource(R.string.action_cancel),
                                 tint = palette.textSecondary,
                                 modifier = Modifier.size(20.dp),
@@ -443,7 +438,9 @@ private fun HomeScreenFloatingBar(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = if (isEditMode) Icons.Rounded.Check else Icons.Rounded.Add,
+                        painter = painterResource(
+                            if (isEditMode) R.drawable.ic_ui_check else R.drawable.ic_ui_add
+                        ),
                         contentDescription = stringResource(
                             if (isEditMode) R.string.action_save else R.string.action_add
                         ),

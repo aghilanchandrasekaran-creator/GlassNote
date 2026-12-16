@@ -110,11 +110,6 @@ class TaskRepository(
         return newState
     }
 
-    suspend fun setWidgetMinimized(minimized: Boolean) {
-        preferencesStore.setWidgetMinimized(minimized)
-        syncWidgets()
-    }
-
     suspend fun setShowCompletedInWidget(show: Boolean) {
         preferencesStore.setShowCompletedInWidget(show)
         syncWidgets()

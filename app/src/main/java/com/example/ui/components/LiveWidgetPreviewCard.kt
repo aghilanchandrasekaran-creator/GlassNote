@@ -22,10 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -277,7 +274,7 @@ fun LiveWidgetPreviewCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Add,
+                    painter = painterResource(R.drawable.ic_ui_add),
                     contentDescription = stringResource(R.string.cd_add_task),
                     tint = animatedAccent,
                     modifier = Modifier.size(18.dp),
@@ -323,7 +320,7 @@ fun LiveWidgetPreviewCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.ExpandLess,
+                        painter = painterResource(R.drawable.ic_ui_expand_less),
                         contentDescription = stringResource(R.string.cd_minimize_widget),
                         tint = palette.textPrimary,
                         modifier = Modifier.size(19.dp),
@@ -465,7 +462,9 @@ private fun PreviewActionButtons(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (isMinimized) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                    painter = painterResource(
+                        if (isMinimized) R.drawable.ic_ui_expand_more else R.drawable.ic_ui_expand_less
+                    ),
                     contentDescription = stringResource(
                         if (isMinimized) R.string.cd_maximize_widget else R.string.cd_minimize_widget
                     ),
@@ -498,7 +497,7 @@ private fun PreviewActionButtons(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Add,
+                    painter = painterResource(R.drawable.ic_ui_add),
                     contentDescription = stringResource(R.string.cd_add_task),
                     tint = animatedAccent,
                     modifier = Modifier.size(19.dp),

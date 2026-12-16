@@ -33,12 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Label
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -266,7 +261,7 @@ fun TaskItemCard(
                 .testTag("edit_task_${task.id}"),
         ) {
             Icon(
-                imageVector = Icons.Outlined.Edit,
+                painter = painterResource(R.drawable.ic_ui_edit),
                 contentDescription = stringResource(R.string.cd_edit_task),
                 tint = palette.textSecondary,
                 modifier = Modifier.size(18.dp),
@@ -279,7 +274,7 @@ fun TaskItemCard(
                 .testTag("delete_task_${task.id}"),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                painter = painterResource(R.drawable.ic_ui_close),
                 contentDescription = stringResource(R.string.cd_delete_task),
                 tint = palette.textMuted,
                 modifier = Modifier.size(18.dp),
@@ -547,7 +542,7 @@ fun AnimatedGlassCheckbox(
             ) { isChecked ->
                 if (isChecked) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        painter = painterResource(R.drawable.ic_ui_check),
                         contentDescription = null,
                         tint = palette.checkIconOnFill,
                         modifier = Modifier.size(14.dp),
@@ -629,7 +624,7 @@ fun FloatingQuickAddDock(
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Outlined.Label,
+                            painter = painterResource(R.drawable.ic_ui_label),
                             contentDescription = "Choose category tag",
                             tint = palette.textSecondary,
                             modifier = Modifier.size(18.dp),
@@ -691,7 +686,7 @@ fun FloatingQuickAddDock(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Add,
+                        painter = painterResource(R.drawable.ic_ui_add),
                         contentDescription = stringResource(R.string.cd_add_task),
                         tint = if (canSubmit) activePreset.badgeTextColor(palette.isLight) else palette.textMuted,
                         modifier = Modifier.size(22.dp),

@@ -1,24 +1,17 @@
 <resources>
     <string name="app_name">GlassNote</string>
-    <string name="widget_name">GlassNote Checklist</string>
     <string name="widget_description">Minimal dark-glass to-do widget with sticky-note accents, direct check-off, and collapse toggle.</string>
-    <string name="quick_add_title">Quick Add Task</string>
-    <string name="quick_edit_title">Edit Task</string>
     <string name="quick_add_hint">What needs to be done?</string>
     <string name="action_add">Add Task</string>
     <string name="action_save">Save</string>
-    <string name="action_delete">Delete</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_pin_widget">Pin Widget</string>
     <string name="action_clear_done">Clear Done</string>
-    <string name="cd_toggle_task">Toggle task completion</string>
     <string name="cd_add_task">Add new task</string>
     <string name="cd_edit_task">Edit task</string>
     <string name="cd_minimize_widget">Minimize widget</string>
     <string name="cd_maximize_widget">Maximize widget</string>
     <string name="cd_delete_task">Delete task</string>
-    <string name="cd_open_app">Open GlassNote</string>
-    <string name="section_customize">CUSTOMIZE</string>
     <string name="customize_color_theme">Color &amp; App Icon</string>
     <string name="customize_transparency">Widget Transparency</string>
     <string name="customize_edge_sharpness">Edge Sharpness</string>

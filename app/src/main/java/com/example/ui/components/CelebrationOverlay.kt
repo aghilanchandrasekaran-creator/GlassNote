@@ -30,10 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -225,7 +222,9 @@ fun MotivationalWinBanner(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = if (copy.allClear) Icons.Rounded.EmojiEvents else Icons.Rounded.AutoAwesome,
+                painter = painterResource(
+                    if (copy.allClear) R.drawable.ic_ui_emoji_events else R.drawable.ic_ui_auto_awesome
+                ),
                 contentDescription = null,
                 tint = highlightColor,
                 modifier = Modifier.size(22.dp),
@@ -259,7 +258,7 @@ fun MotivationalWinBanner(
                 .testTag("celebration_dismiss_button"),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                painter = painterResource(R.drawable.ic_ui_close),
                 contentDescription = stringResource(R.string.cd_dismiss_celebration),
                 tint = palette.textMuted,
                 modifier = Modifier.size(18.dp),

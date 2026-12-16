@@ -74,12 +74,6 @@ class WidgetPreferencesStore(private val context: Context) {
         }
     }
 
-    suspend fun setWidgetMinimized(minimized: Boolean) {
-        context.glassNoteDataStore.edit { prefs ->
-            prefs[Keys.WIDGET_MINIMIZED] = minimized
-        }
-    }
-
     suspend fun toggleWidgetMinimized(): Boolean {
         var newValue = false
         context.glassNoteDataStore.edit { prefs ->
