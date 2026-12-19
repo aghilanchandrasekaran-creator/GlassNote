@@ -22,16 +22,8 @@ class TaskRepository(
     private val taskDao: TodoTaskDao,
     private val preferencesStore: WidgetPreferencesStore,
     private val onWidgetSyncRequested: suspend (Context) -> Unit = { ctx ->
-        val widget = GlassNoteWidget()
-        val manager = GlanceAppWidgetManager(ctx)
-        val glanceIds = manager.getGlanceIds(GlassNoteWidget::class.java)
-        for (glanceId in glanceIds) {
-            updateAppWidgetState(ctx, glanceId) { prefs ->
-                val currentRev = prefs[GlassNoteWidget.KEY_SYNC_REVISION] ?: 0L
-                prefs[GlassNoteWidget.KEY_SYNC_REVISION] = currentRev + 1L
-            }
-            widget.update(ctx, glanceId)
-        }
+        syncAllTaskWidgets(ctx)
+        runCatching { HabitRepository.syncAllHabitWidgets(ctx) }
     },
 ) {
     val tasksFlow: Flow<List<TodoTaskEntity>> = taskDao.observeAllTasks()
@@ -44,7 +36,7 @@ class TaskRepository(
     suspend fun getPreferencesOnce(): WidgetPreferences = preferencesStore.getPreferencesOnce()
 
     suspend fun addTask(rawTitle: String, tag: TaskTag = TaskTag.NONE): Boolean {
-        val trimmed = rawTitle.trim()
+        val trimmed = sanitizeTitle(rawTitle)
         if (trimmed.isEmpty()) return false
         taskDao.insertTask(
             TodoTaskEntity(
@@ -77,7 +69,7 @@ class TaskRepository(
         isCompleted: Boolean,
         tag: TaskTag = TaskTag.NONE,
     ): Boolean {
-        val trimmed = rawTitle.trim()
+        val trimmed = sanitizeTitle(rawTitle)
         if (trimmed.isEmpty()) return false
         taskDao.updateTask(taskId, trimmed, isCompleted, tag.id)
         syncWidgets()
@@ -160,6 +152,27 @@ class TaskRepository(
     }
 
     companion object {
+        const val MAX_TITLE_LENGTH = 200
+
+        internal fun sanitizeTitle(raw: String): String =
+            raw.replace(Regex("[\\p{Cntrl}&&[^ ]]"), " ")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                .take(MAX_TITLE_LENGTH)
+
+        suspend fun syncAllTaskWidgets(ctx: Context) {
+            val widget = GlassNoteWidget()
+            val manager = GlanceAppWidgetManager(ctx)
+            val glanceIds = manager.getGlanceIds(GlassNoteWidget::class.java)
+            for (glanceId in glanceIds) {
+                updateAppWidgetState(ctx, glanceId) { prefs ->
+                    val currentRev = prefs[GlassNoteWidget.KEY_SYNC_REVISION] ?: 0L
+                    prefs[GlassNoteWidget.KEY_SYNC_REVISION] = currentRev + 1L
+                }
+                widget.update(ctx, glanceId)
+            }
+        }
+
         @Volatile
         private var INSTANCE: TaskRepository? = null
 

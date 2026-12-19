@@ -1,6 +1,6 @@
 {
-  "name": "GlassNote",
-  "description": "Minimal dark-glass to-do list app and resizable home screen widget with customizable sticky-note accent themes, in-widget collapse/expand toggle, and instant quick-add.",
+  "name": "GlassSpace",
+  "description": "Minimal frosted-glass tasks and daily habit tracker app with separate resizable home-screen widgets, calendar streaks, live transparency preview, and customizable themes.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

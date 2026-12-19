@@ -117,29 +117,37 @@ private fun measureTextLinesDp(
     fontSizeSp: Float,
     maxWidthDp: Float,
 ): MeasuredLinesDp {
-    val metrics = context.resources.displayMetrics
-    val density = metrics.density.coerceAtLeast(1f)
-    val fontPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, fontSizeSp, metrics)
-    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = fontPx
-        typeface = Typeface.DEFAULT
+    val safeMaxWidth = maxWidthDp.coerceAtLeast(24f)
+    if (text.isEmpty()) {
+        return MeasuredLinesDp(widthsDp = listOf(safeMaxWidth), lineHeightDp = 16f)
     }
-    val maxPx = (maxWidthDp * density).toInt().coerceAtLeast(1)
-    val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, maxPx)
-        .setAlignment(AndroidLayout.Alignment.ALIGN_NORMAL)
-        .setMaxLines(5)
-        .build()
+    return runCatching {
+        val metrics = context.resources.displayMetrics
+        val density = metrics.density.coerceAtLeast(1f)
+        val fontPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, fontSizeSp, metrics)
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = fontPx
+            typeface = Typeface.DEFAULT
+        }
+        val maxPx = (safeMaxWidth * density).toInt().coerceAtLeast(1)
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, maxPx)
+            .setAlignment(AndroidLayout.Alignment.ALIGN_NORMAL)
+            .setMaxLines(5)
+            .build()
 
-    val widths = (0 until layout.lineCount).map { line ->
-        ((layout.getLineWidth(line) / density) + 1f).coerceIn(6f, maxWidthDp)
+        val widths = (0 until layout.lineCount).map { line ->
+            ((layout.getLineWidth(line) / density) + 1f).coerceIn(6f, safeMaxWidth)
+        }
+        val singleLineHeightDp = if (layout.lineCount > 0) {
+            ((layout.getLineBottom(0) - layout.getLineTop(0)) / density).coerceAtLeast(14f)
+        } else {
+            16f
+        }
+        MeasuredLinesDp(
+            widthsDp = widths.ifEmpty { listOf(safeMaxWidth) },
+            lineHeightDp = singleLineHeightDp,
+        )
+    }.getOrElse {
+        MeasuredLinesDp(widthsDp = listOf(safeMaxWidth), lineHeightDp = 16f)
     }
-    val singleLineHeightDp = if (layout.lineCount > 0) {
-        ((layout.getLineBottom(0) - layout.getLineTop(0)) / density).coerceAtLeast(14f)
-    } else {
-        16f
-    }
-    return MeasuredLinesDp(
-        widthsDp = widths.ifEmpty { listOf(maxWidthDp) },
-        lineHeightDp = singleLineHeightDp,
-    )
 }

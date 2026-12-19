@@ -1,12 +1,12 @@
-# GlassNote
+# GlassSpace
 
-GlassNote is a minimalist, widget-first to-do app for Android. It combines a dark glass interface with sticky-note accent themes, fast task capture, and a resizable home-screen widget for checking tasks without opening the app.
+GlassSpace is a minimalist, widget-first tasks and daily habit tracker app for Android. It combines a frosted glass interface with sticky-note accent themes, fast capture, a built-in streak calendar, and separate resizable home-screen widgets for checking off tasks and habits without opening the app.
 
 > Status: early-stage local-first project
 
-## Why GlassNote?
+## Why GlassSpace?
 
-Most to-do apps make you open the full app for small updates. GlassNote is designed for quick actions:
+Most productivity apps make you open the full app for small updates. GlassSpace is designed for quick actions:
 
 - Add a task from the app, the home-screen widget, or the quick-add overlay.
 - Check off a task directly from the widget.
@@ -73,19 +73,19 @@ app/build/outputs/apk/debug/
 
 The repository currently provides the Unix-style `gradlew` wrapper. On Windows, run these commands through Git Bash or WSL, or generate the standard Windows wrapper before building from PowerShell.
 
-## Add the widget
+## Add the widgets
 
-1. Install and open GlassNote.
+1. Install and open GlassSpace.
 2. Long-press an empty area of the Android home screen.
 3. Choose **Widgets**.
-4. Find **GlassNote Checklist**.
+4. Find **Tasks** or **Habits** under **GlassSpace**.
 5. Drag it to the home screen and resize it as needed.
 
-The app also includes a **Pin Widget** action on the main screen where the launcher supports Android's widget-pinning API.
+The app also includes a **Pin Widget** action on both the Tasks and Habits screens where the launcher supports Android's widget-pinning API.
 
 ## Architecture
 
-GlassNote is a native Kotlin Android app built with Jetpack Compose.
+GlassSpace is a native Kotlin Android app built with Jetpack Compose.
 
 ```text
 Compose screens
@@ -116,7 +116,7 @@ The project does not currently include a configured export/import workflow. User
 
 ## Current limitations
 
-GlassNote intentionally focuses on a simple checklist. It currently does not provide:
+GlassSpace intentionally focuses on a simple tasks and habits experience. It currently does not provide:
 
 - Due dates or reminders.
 - Recurring tasks.

@@ -26,4 +26,9 @@
 -keep class * extends androidx.glance.appwidget.GlanceAppWidget {
     public <init>();
 }
+-keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver {
+    public <init>();
+}
+-keep class com.example.widget.** { *; }
+
 

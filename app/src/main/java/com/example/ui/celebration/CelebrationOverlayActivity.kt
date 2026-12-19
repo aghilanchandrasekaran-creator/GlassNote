@@ -51,6 +51,7 @@ import androidx.core.view.WindowCompat
 import androidx.glance.action.ActionParameters
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.WidgetPreferences
+import com.example.data.repository.HabitRepository
 import com.example.data.repository.TaskRepository
 import com.example.model.GlassThemePreset
 import com.example.model.StrikeoutStyle
@@ -62,6 +63,7 @@ import com.example.ui.components.MotivationalWinBanner
 import com.example.ui.components.StrikeoutTaskTitle
 import com.example.ui.theme.GlassNoteTheme
 import com.example.ui.theme.glass
+import com.example.util.HabitDateUtils
 import com.example.util.LauncherIconManager
 import com.example.util.SoundEffectPlayer
 import com.example.util.StrikeoutHaptics
@@ -70,26 +72,71 @@ import kotlinx.coroutines.delay
 class CelebrationOverlayActivity : ComponentActivity() {
 
     private var taskIdState = mutableLongStateOf(-1L)
+    private var habitIdState = mutableLongStateOf(-1L)
+    private var isHabitModeState = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        taskIdState.longValue = extractTaskId(intent)
+        applyIntent(intent)
 
         val repository = TaskRepository.getInstance(applicationContext)
+        val habitRepository = HabitRepository.getInstance(applicationContext)
 
         setContent {
             val prefs by repository.preferencesFlow.collectAsStateWithLifecycle(
                 initialValue = WidgetPreferences()
             )
             val taskId = taskIdState.longValue
+            val habitId = habitIdState.longValue
+            val isHabitMode = isHabitModeState.value
 
-            var celebrationEvent by remember(taskId) { mutableStateOf<CelebrationEvent?>(null) }
-            var strikeAnimated by remember(taskId) { mutableStateOf(false) }
+            var celebrationEvent by remember(isHabitMode, taskId, habitId) { mutableStateOf<CelebrationEvent?>(null) }
+            var strikeAnimated by remember(isHabitMode, taskId, habitId) { mutableStateOf(false) }
 
-            LaunchedEffect(taskId) {
-                if (taskId > 0L) {
+            LaunchedEffect(isHabitMode, taskId, habitId) {
+                if (isHabitMode && habitId > 0L) {
+                    val result = habitRepository.completeHabitForToday(habitId)
+                    if (result != null) {
+                        val (habit, newlyCompleted) = result
+                        val currentPrefs = habitRepository.getPreferencesOnce()
+                        val today = HabitDateUtils.todayDateKey()
+                        val allHabits = habitRepository.getAllHabitsOnce()
+                        val allLogs = habitRepository.getAllLogsOnce()
+                        val logsByHabit = allLogs.groupBy({ it.habitId }, { it.dateKey })
+                        val doneTodayIds = allLogs.filter { it.dateKey == today }.map { it.habitId }.toSet()
+                        val remaining = allHabits.count { it.id !in doneTodayIds }
+                        val streak = HabitDateUtils.currentStreak(logsByHabit[habit.id]?.toSet().orEmpty(), today)
+                        if (newlyCompleted) {
+                            if (currentPrefs.strikeoutVibrationEnabled) {
+                                StrikeoutHaptics.playStrikeoutFeel(applicationContext)
+                            }
+                            if (currentPrefs.completionSoundEnabled) {
+                                SoundEffectPlayer.playCheckOffChime(applicationContext)
+                            }
+                        }
+                        if (!currentPrefs.habitCelebrationEnabled) {
+                            finishOverlay()
+                            return@LaunchedEffect
+                        }
+                        celebrationEvent = CelebrationEvent(
+                            eventId = System.nanoTime(),
+                            taskTitle = habit.title,
+                            tag = TaskTag.NONE,
+                            remainingActiveCount = remaining,
+                            isHabit = true,
+                            streakDays = streak,
+                        )
+                        delay(110L)
+                        strikeAnimated = true
+                        delay(2500L)
+                        finishOverlay()
+                    } else {
+                        delay(400L)
+                        finishOverlay()
+                    }
+                } else if (taskId > 0L) {
                     val existing = repository.getTaskById(taskId)
                     val completedTask = repository.completeTask(taskId)
                     if (completedTask != null) {
@@ -102,6 +149,10 @@ class CelebrationOverlayActivity : ComponentActivity() {
                             if (currentPrefs.completionSoundEnabled) {
                                 SoundEffectPlayer.playCheckOffChime(applicationContext)
                             }
+                        }
+                        if (!currentPrefs.completionCelebrationEnabled) {
+                            finishOverlay()
+                            return@LaunchedEffect
                         }
                         celebrationEvent = CelebrationEvent(
                             eventId = System.nanoTime(),
@@ -143,7 +194,17 @@ class CelebrationOverlayActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        taskIdState.longValue = extractTaskId(intent)
+        applyIntent(intent)
+    }
+
+    private fun applyIntent(intent: Intent?) {
+        val isHabit = runCatching {
+            intent?.getBooleanExtra(EXTRA_IS_HABIT, false) == true ||
+                intent?.extras?.getBoolean(KEY_IS_HABIT.name, false) == true
+        }.getOrDefault(false)
+        isHabitModeState.value = isHabit
+        taskIdState.longValue = extractLongExtra(intent, EXTRA_TASK_ID, KEY_TASK_ID.name)
+        habitIdState.longValue = extractLongExtra(intent, EXTRA_HABIT_ID, KEY_HABIT_ID.name)
     }
 
     private fun finishOverlay() {
@@ -153,16 +214,21 @@ class CelebrationOverlayActivity : ComponentActivity() {
         overridePendingTransition(0, android.R.anim.fade_out)
     }
 
-    private fun extractTaskId(intent: Intent?): Long {
+    private fun extractLongExtra(intent: Intent?, extraKey: String, paramKey: String): Long {
         if (intent == null) return -1L
-        val direct = intent.getLongExtra(EXTRA_TASK_ID, -1L)
-        if (direct > 0L) return direct
-        return intent.extras?.getLong(KEY_TASK_ID.name, -1L) ?: -1L
+        return runCatching {
+            val direct = intent.getLongExtra(extraKey, -1L)
+            if (direct > 0L) direct else (intent.extras?.getLong(paramKey, -1L) ?: -1L)
+        }.getOrDefault(-1L)
     }
 
     companion object {
         const val EXTRA_TASK_ID = "extra_celebration_task_id"
+        const val EXTRA_IS_HABIT = "extra_celebration_is_habit"
+        const val EXTRA_HABIT_ID = "extra_celebration_habit_id"
         val KEY_TASK_ID = ActionParameters.Key<Long>(EXTRA_TASK_ID)
+        val KEY_IS_HABIT = ActionParameters.Key<Boolean>(EXTRA_IS_HABIT)
+        val KEY_HABIT_ID = ActionParameters.Key<Long>(EXTRA_HABIT_ID)
     }
 }
 
@@ -176,10 +242,11 @@ private fun WidgetCelebrationOverlayContent(
 ) {
     val palette = MaterialTheme.glass
     val accent = theme.accentColor(palette.isLight)
-    val highlightColor = if (event.tag != TaskTag.NONE) {
-        event.tag.displayColor(palette.isLight)
-    } else {
-        accent
+    val habitGreen = if (palette.isLight) Color(0xFF16A34A) else Color(0xFF4ADE80)
+    val highlightColor = when {
+        event.isHabit -> habitGreen
+        event.tag != TaskTag.NONE -> event.tag.displayColor(palette.isLight)
+        else -> accent
     }
     var entered by remember { mutableStateOf(false) }
 

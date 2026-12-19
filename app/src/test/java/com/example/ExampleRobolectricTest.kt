@@ -9,7 +9,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.GlassNoteDatabase
 import com.example.data.local.WidgetPreferencesStore
+import com.example.data.repository.HabitRepository
 import com.example.data.repository.TaskRepository
+import com.example.model.CalendarMarkStyle
 import com.example.model.GlassThemePreset
 import com.example.model.StrikeoutStyle
 import com.example.model.TaskTag
@@ -18,9 +20,11 @@ import com.example.ui.celebration.CelebrationOverlayActivity
 import com.example.ui.components.CelebrationEvent
 import com.example.ui.components.buildMotivationalWinCopy
 import com.example.ui.quickadd.QuickAddActivity
+import com.example.util.HabitDateUtils
 import com.example.util.LauncherIconManager
 import com.example.util.SoundEffectPlayer
 import com.example.util.StrikeoutHaptics
+import com.example.widget.GlassNoteHabitWidgetReceiver
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -66,9 +70,9 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `app name matches GlassNote`() {
+    fun `app name matches GlassSpace`() {
         val appName = context.getString(R.string.app_name)
-        assertEquals("GlassNote", appName)
+        assertEquals("GlassSpace", appName)
     }
 
     @Test
@@ -366,5 +370,269 @@ class ExampleRobolectricTest {
                 assertFalse(activity.isFinishing)
             }
         }
+    }
+
+    @Test
+    fun `database migration 2 to 3 preserves tasks and creates habit tables`() {
+        val helperConfig = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(null)
+            .callback(object : SupportSQLiteOpenHelper.Callback(2) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `todo_tasks` (
+                            `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            `title` TEXT NOT NULL,
+                            `isCompleted` INTEGER NOT NULL,
+                            `createdAt` INTEGER NOT NULL,
+                            `tagId` TEXT NOT NULL DEFAULT 'none'
+                        )
+                        """.trimIndent()
+                    )
+                }
+
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            })
+            .build()
+
+        val helper = FrameworkSQLiteOpenHelperFactory().create(helperConfig)
+        val db = helper.writableDatabase
+        db.execSQL("INSERT INTO todo_tasks (id, title, isCompleted, createdAt, tagId) VALUES (1, 'Keep me', 0, 1000, 'work')")
+        GlassNoteDatabase.MIGRATION_2_3.migrate(db)
+
+        db.query("SELECT title, tagId FROM todo_tasks WHERE id = 1").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Keep me", cursor.getString(0))
+            assertEquals("work", cursor.getString(1))
+        }
+        db.execSQL("INSERT INTO habits (id, title, createdAt) VALUES (10, 'Drink water', 2000)")
+        db.execSQL("INSERT INTO habit_logs (habitId, dateKey, completedAt) VALUES (10, 20261219, 3000)")
+        db.query("SELECT COUNT(*) FROM habit_logs WHERE habitId = 10").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1, cursor.getInt(0))
+        }
+        helper.close()
+    }
+
+    @Test
+    fun `habit repository supports CRUD, daily toggling, calendar mark styles, and cascade delete`() = runTest {
+        var habitSyncs = 0
+        val habitRepository = HabitRepository(
+            appContext = context,
+            habitDao = database.habitDao(),
+            preferencesStore = WidgetPreferencesStore(context),
+            onHabitWidgetSyncRequested = { habitSyncs++ },
+        )
+
+        assertFalse(habitRepository.addHabit("   "))
+        assertTrue(habitRepository.addHabit("Read 20 pages"))
+        val habit = habitRepository.getAllHabitsOnce().first()
+        assertEquals("Read 20 pages", habit.title)
+        assertEquals(1, habitSyncs)
+
+        val today = HabitDateUtils.todayDateKey()
+        assertTrue(habitRepository.toggleHabitForDate(habit.id, today))
+        assertTrue(habitRepository.isHabitCompletedForDate(habit.id, today))
+        assertEquals(2, habitSyncs)
+
+        assertFalse(habitRepository.toggleHabitForDate(habit.id, today))
+        assertFalse(habitRepository.isHabitCompletedForDate(habit.id, today))
+        assertEquals(3, habitSyncs)
+
+        assertTrue(habitRepository.updateHabitTitle(habit.id, "Read 30 pages"))
+        assertEquals("Read 30 pages", habitRepository.getHabitById(habit.id)?.title)
+        assertEquals(4, habitSyncs)
+
+        assertEquals(CalendarMarkStyle.GREEN_FILL, habitRepository.getPreferencesOnce().calendarMarkStyle)
+        habitRepository.setCalendarMarkStyle(CalendarMarkStyle.CROSSED_OUT)
+        assertEquals(CalendarMarkStyle.CROSSED_OUT, habitRepository.getPreferencesOnce().calendarMarkStyle)
+        habitRepository.setCalendarMarkStyle(CalendarMarkStyle.BOTH)
+        assertEquals(CalendarMarkStyle.BOTH, habitRepository.getPreferencesOnce().calendarMarkStyle)
+        assertEquals(CalendarMarkStyle.GREEN_FILL, CalendarMarkStyle.fromId("unknown_style"))
+
+        assertTrue(habitRepository.toggleHabitWidgetMinimized())
+        assertTrue(habitRepository.getPreferencesOnce().isHabitWidgetMinimized)
+
+        habitRepository.toggleHabitForDate(habit.id, today)
+        habitRepository.deleteHabit(habit.id)
+        assertTrue(habitRepository.getAllHabitsOnce().isEmpty())
+        assertTrue(habitRepository.getAllLogsOnce().isEmpty())
+    }
+
+    @Test
+    fun `habit date utilities compute streaks, monthly totals, and month shifts accurately`() {
+        val today = 20261219
+        val completed = setOf(
+            20261219,
+            20261218,
+            20261217,
+            20261210,
+            20261130,
+        )
+        assertEquals(3, HabitDateUtils.currentStreak(completed, today))
+        assertEquals(4, HabitDateUtils.monthlyCompletionCount(completed, 2026, 12))
+        assertEquals(1, HabitDateUtils.monthlyCompletionCount(completed, 2026, 11))
+        assertEquals(2027 to 1, HabitDateUtils.shiftMonth(2026, 12, 1))
+        assertEquals(2025 to 12, HabitDateUtils.shiftMonth(2026, 1, -1))
+        assertEquals(2026, HabitDateUtils.yearOf(today))
+        assertEquals(12, HabitDateUtils.monthOf(today))
+        assertEquals(19, HabitDateUtils.dayOf(today))
+
+        // Streak remains active if yesterday is completed even before today is checked off
+        val yesterdayOnly = setOf(20261218, 20261217)
+        assertEquals(2, HabitDateUtils.currentStreak(yesterdayOnly, today))
+    }
+
+    @Test
+    fun `habit widget receiver is registered and habit activities launch cleanly`() {
+        val receiverInfo = context.packageManager.getReceiverInfo(
+            ComponentName(context, GlassNoteHabitWidgetReceiver::class.java),
+            PackageManager.GET_META_DATA,
+        )
+        val tasksReceiverInfo = context.packageManager.getReceiverInfo(
+            ComponentName(context, com.example.widget.GlassNoteWidgetReceiver::class.java),
+            PackageManager.GET_META_DATA,
+        )
+        assertTrue(tasksReceiverInfo.exported)
+        assertTrue(tasksReceiverInfo.metaData?.containsKey("android.appwidget.provider") == true)
+
+        assertTrue(receiverInfo.exported)
+        assertTrue(receiverInfo.metaData?.containsKey("android.appwidget.provider") == true)
+
+        val quickAddHabitIntent = Intent(context, QuickAddActivity::class.java).apply {
+            putExtra(QuickAddActivity.EXTRA_IS_HABIT, true)
+        }
+        ActivityScenario.launch<QuickAddActivity>(quickAddHabitIntent).use { scenario ->
+            scenario.onActivity { activity ->
+                assertFalse(activity.isFinishing)
+            }
+        }
+
+        val habitsTabIntent = Intent(context, MainActivity::class.java).apply {
+            putExtra(MainActivity.EXTRA_START_TAB, MainActivity.TAB_HABITS)
+            putExtra(MainActivity.EXTRA_SELECT_HABIT_ID, 7L)
+        }
+        ActivityScenario.launch<MainActivity>(habitsTabIntent).use { scenario ->
+            scenario.onActivity { activity ->
+                assertFalse(activity.isFinishing)
+            }
+        }
+    }
+
+    @Test
+    fun `habit cheer message, idempotent completeHabitForToday, and habit celebration overlay work`() = runTest {
+        var habitSyncs = 0
+        val habitRepository = HabitRepository(
+            appContext = context,
+            habitDao = database.habitDao(),
+            preferencesStore = WidgetPreferencesStore(context),
+            onHabitWidgetSyncRequested = { habitSyncs++ },
+        )
+        assertTrue(habitRepository.addHabit("Morning run"))
+        val habitId = habitRepository.getAllHabitsOnce().first().id
+
+        val first = habitRepository.completeHabitForToday(habitId)
+        assertTrue(first?.second == true)
+        assertEquals(2, habitSyncs)
+
+        val second = habitRepository.completeHabitForToday(habitId)
+        assertFalse(second?.second == true)
+        assertEquals(2, habitSyncs)
+
+        val partialCheer = buildMotivationalWinCopy(
+            CelebrationEvent(
+                eventId = 201L,
+                taskTitle = "Morning run",
+                tag = TaskTag.NONE,
+                remainingActiveCount = 1,
+                isHabit = true,
+                streakDays = 5,
+            )
+        )
+        assertFalse(partialCheer.allClear)
+        assertTrue(partialCheer.message.contains("Morning run"))
+
+        val allDoneCheer = buildMotivationalWinCopy(
+            CelebrationEvent(
+                eventId = 202L,
+                taskTitle = "Morning run",
+                tag = TaskTag.NONE,
+                remainingActiveCount = 0,
+                isHabit = true,
+                streakDays = 5,
+            )
+        )
+        assertTrue(allDoneCheer.allClear)
+        assertTrue(allDoneCheer.message.contains("5-day streak"))
+
+        val habitOverlayIntent = Intent(context, CelebrationOverlayActivity::class.java).apply {
+            putExtra(CelebrationOverlayActivity.EXTRA_IS_HABIT, true)
+            putExtra(CelebrationOverlayActivity.EXTRA_HABIT_ID, 12L)
+        }
+        ActivityScenario.launch<CelebrationOverlayActivity>(habitOverlayIntent).use { scenario ->
+            scenario.onActivity { activity ->
+                assertFalse(activity.isFinishing)
+            }
+        }
+    }
+
+    @Test
+    fun `habit celebration toggle is independent from task celebration and habit customize syncs`() = runTest {
+        var habitSyncs = 0
+        val habitRepository = HabitRepository(
+            appContext = context,
+            habitDao = database.habitDao(),
+            preferencesStore = WidgetPreferencesStore(context),
+            onHabitWidgetSyncRequested = { habitSyncs++ },
+        )
+
+        assertTrue(repository.getPreferencesOnce().completionCelebrationEnabled)
+        assertTrue(habitRepository.getPreferencesOnce().habitCelebrationEnabled)
+
+        repository.setCompletionCelebrationEnabled(false)
+        assertFalse(repository.getPreferencesOnce().completionCelebrationEnabled)
+        assertTrue(habitRepository.getPreferencesOnce().habitCelebrationEnabled)
+
+        habitRepository.setHabitCelebrationEnabled(false)
+        assertFalse(habitRepository.getPreferencesOnce().habitCelebrationEnabled)
+        assertEquals(1, habitSyncs)
+
+        repository.setCompletionCelebrationEnabled(true)
+        assertTrue(repository.getPreferencesOnce().completionCelebrationEnabled)
+        assertFalse(habitRepository.getPreferencesOnce().habitCelebrationEnabled)
+
+        habitRepository.setWidgetTransparency(135)
+        assertEquals(100, habitRepository.getPreferencesOnce().widgetTransparency)
+        habitRepository.setWidgetTransparency(-5)
+        assertEquals(0, habitRepository.getPreferencesOnce().widgetTransparency)
+        habitRepository.setStrikeoutStyle(StrikeoutStyle.ZIGZAG)
+        assertEquals(StrikeoutStyle.ZIGZAG, habitRepository.getPreferencesOnce().strikeoutStyle)
+        assertEquals(4, habitSyncs)
+    }
+
+    @Test
+    fun `task and habit titles strip control characters and enforce max length`() = runTest {
+        val habitRepository = HabitRepository(
+            appContext = context,
+            habitDao = database.habitDao(),
+            preferencesStore = WidgetPreferencesStore(context),
+            onHabitWidgetSyncRequested = {},
+        )
+
+        val noisyTask = "  Pay\trent\u0000\nnow  " + "x".repeat(TaskRepository.MAX_TITLE_LENGTH + 50)
+        assertTrue(repository.addTask(noisyTask))
+        val savedTask = repository.getAllTasksOnce().first().title
+        assertTrue(savedTask.startsWith("Pay rent now "))
+        assertEquals(TaskRepository.MAX_TITLE_LENGTH, savedTask.length)
+        assertFalse(savedTask.contains('\u0000'))
+        assertFalse(savedTask.contains('\n'))
+
+        val noisyHabit = "  Stretch\u0007\rdaily   " + "y".repeat(TaskRepository.MAX_TITLE_LENGTH + 30)
+        assertTrue(habitRepository.addHabit(noisyHabit))
+        val savedHabit = habitRepository.getAllHabitsOnce().first().title
+        assertTrue(savedHabit.startsWith("Stretch daily "))
+        assertEquals(TaskRepository.MAX_TITLE_LENGTH, savedHabit.length)
+        assertFalse(savedHabit.contains('\u0007'))
+        assertFalse(savedHabit.contains('\r'))
     }
 }

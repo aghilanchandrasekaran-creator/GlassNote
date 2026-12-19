@@ -68,6 +68,7 @@ import androidx.glance.action.ActionParameters
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.WidgetPreferences
+import com.example.data.repository.HabitRepository
 import com.example.data.repository.TaskRepository
 import com.example.model.GlassThemePreset
 import com.example.model.TaskTag
@@ -81,29 +82,47 @@ import kotlinx.coroutines.launch
 class QuickAddActivity : ComponentActivity() {
 
     private var editTaskIdState = mutableLongStateOf(-1L)
+    private var isHabitModeState = mutableStateOf(false)
+    private var editHabitIdState = mutableLongStateOf(-1L)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        editTaskIdState.longValue = extractEditTaskId(intent)
+        applyIntent(intent)
 
         val repository = TaskRepository.getInstance(applicationContext)
+        val habitRepository = HabitRepository.getInstance(applicationContext)
 
         setContent {
             val prefs by repository.preferencesFlow.collectAsStateWithLifecycle(
                 initialValue = WidgetPreferences()
             )
             val scope = rememberCoroutineScope()
+            val isHabitMode = isHabitModeState.value
             val editTaskId = editTaskIdState.longValue
+            val editHabitId = editHabitIdState.longValue
 
-            var initialTitle by remember(editTaskId) { mutableStateOf("") }
-            var initialCompleted by remember(editTaskId) { mutableStateOf(false) }
-            var initialTag by remember(editTaskId) { mutableStateOf(TaskTag.NONE) }
-            var loaded by remember(editTaskId) { mutableStateOf(editTaskId <= 0L) }
+            var initialTitle by remember(isHabitMode, editTaskId, editHabitId) { mutableStateOf("") }
+            var initialCompleted by remember(isHabitMode, editTaskId, editHabitId) { mutableStateOf(false) }
+            var initialTag by remember(isHabitMode, editTaskId, editHabitId) { mutableStateOf(TaskTag.NONE) }
+            var loaded by remember(isHabitMode, editTaskId, editHabitId) {
+                mutableStateOf(if (isHabitMode) editHabitId <= 0L else editTaskId <= 0L)
+            }
 
-            LaunchedEffect(editTaskId) {
-                if (editTaskId > 0L) {
+            LaunchedEffect(isHabitMode, editTaskId, editHabitId) {
+                if (isHabitMode) {
+                    if (editHabitId > 0L) {
+                        val existing = habitRepository.getHabitById(editHabitId)
+                        initialTitle = existing?.title.orEmpty()
+                        initialCompleted = habitRepository.isHabitCompletedForDate(editHabitId)
+                    } else {
+                        initialTitle = ""
+                        initialCompleted = false
+                    }
+                    initialTag = TaskTag.NONE
+                    loaded = true
+                } else if (editTaskId > 0L) {
                     val existing = repository.getTaskById(editTaskId)
                     if (existing != null) {
                         initialTitle = existing.title
@@ -125,7 +144,8 @@ class QuickAddActivity : ComponentActivity() {
             ) {
                 if (loaded) {
                     HomeScreenFloatingBar(
-                        isEditMode = editTaskId > 0L,
+                        isHabitMode = isHabitMode,
+                        isEditMode = if (isHabitMode) editHabitId > 0L else editTaskId > 0L,
                         initialTitle = initialTitle,
                         initialCompleted = initialCompleted,
                         initialTag = initialTag,
@@ -133,17 +153,32 @@ class QuickAddActivity : ComponentActivity() {
                         cornerStyle = prefs.expandedCornerStyle,
                         onSubmitTask = { title, isCompleted, tag ->
                             scope.launch {
-                                if (editTaskId > 0L) {
-                                    repository.updateTask(editTaskId, title, isCompleted, tag)
-                                    finishOverlay()
-                                } else if (repository.addTask(title, tag)) {
-                                    finishOverlay()
+                                if (isHabitMode) {
+                                    if (editHabitId > 0L) {
+                                        habitRepository.updateHabitTitle(editHabitId, title)
+                                        val wasDone = habitRepository.isHabitCompletedForDate(editHabitId)
+                                        if (wasDone != isCompleted) {
+                                            habitRepository.toggleHabitForDate(editHabitId)
+                                        }
+                                        finishOverlay()
+                                    } else if (habitRepository.addHabit(title)) {
+                                        finishOverlay()
+                                    }
+                                } else {
+                                    if (editTaskId > 0L) {
+                                        repository.updateTask(editTaskId, title, isCompleted, tag)
+                                        finishOverlay()
+                                    } else if (repository.addTask(title, tag)) {
+                                        finishOverlay()
+                                    }
                                 }
                             }
                         },
                         onDeleteTask = {
                             scope.launch {
-                                if (editTaskId > 0L) {
+                                if (isHabitMode && editHabitId > 0L) {
+                                    habitRepository.deleteHabit(editHabitId)
+                                } else if (!isHabitMode && editTaskId > 0L) {
                                     repository.deleteTask(editTaskId)
                                 }
                                 finishOverlay()
@@ -159,7 +194,18 @@ class QuickAddActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        editTaskIdState.longValue = extractEditTaskId(intent)
+        applyIntent(intent)
+    }
+
+    private fun applyIntent(intent: Intent?) {
+        val isHabit = runCatching {
+            intent?.getBooleanExtra(EXTRA_IS_HABIT, false) == true ||
+                intent?.extras?.getBoolean(KEY_IS_HABIT.name, false) == true
+        }.getOrDefault(false)
+        val habitId = extractLongExtra(intent, EXTRA_HABIT_ID, KEY_HABIT_ID.name)
+        isHabitModeState.value = isHabit || habitId > 0L
+        editHabitIdState.longValue = habitId
+        editTaskIdState.longValue = if (isHabitModeState.value) -1L else extractEditTaskId(intent)
     }
 
     private fun finishOverlay() {
@@ -168,21 +214,30 @@ class QuickAddActivity : ComponentActivity() {
         overridePendingTransition(0, android.R.anim.fade_out)
     }
 
-    private fun extractEditTaskId(intent: Intent?): Long {
+    private fun extractEditTaskId(intent: Intent?): Long =
+        extractLongExtra(intent, EXTRA_TASK_ID, KEY_TASK_ID.name)
+
+    private fun extractLongExtra(intent: Intent?, directKey: String, paramKey: String): Long {
         if (intent == null) return -1L
-        val direct = intent.getLongExtra(EXTRA_TASK_ID, -1L)
-        if (direct > 0L) return direct
-        return intent.extras?.getLong(KEY_TASK_ID.name, -1L) ?: -1L
+        return runCatching {
+            val direct = intent.getLongExtra(directKey, -1L)
+            if (direct > 0L) direct else (intent.extras?.getLong(paramKey, -1L) ?: -1L)
+        }.getOrDefault(-1L)
     }
 
     companion object {
         const val EXTRA_TASK_ID = "extra_task_id"
+        const val EXTRA_HABIT_ID = "extra_habit_id"
+        const val EXTRA_IS_HABIT = "extra_is_habit"
         val KEY_TASK_ID = ActionParameters.Key<Long>(EXTRA_TASK_ID)
+        val KEY_HABIT_ID = ActionParameters.Key<Long>(EXTRA_HABIT_ID)
+        val KEY_IS_HABIT = ActionParameters.Key<Boolean>(EXTRA_IS_HABIT)
     }
 }
 
 @Composable
 private fun HomeScreenFloatingBar(
+    isHabitMode: Boolean,
     isEditMode: Boolean,
     initialTitle: String,
     initialCompleted: Boolean,
@@ -364,12 +419,14 @@ private fun HomeScreenFloatingBar(
                 }
             }
 
-            TaskTagSelectorRow(
-                selectedTag = selectedTag,
-                onSelectTag = { selectedTag = it },
-                testTagPrefix = "quick_add_tag",
-                modifier = Modifier.padding(bottom = 4.dp),
-            )
+            if (!isHabitMode) {
+                TaskTagSelectorRow(
+                    selectedTag = selectedTag,
+                    onSelectTag = { selectedTag = it },
+                    testTagPrefix = "quick_add_tag",
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
 
             // Compact inline-style glass input bar floating right above keyboard
             Row(
@@ -392,7 +449,9 @@ private fun HomeScreenFloatingBar(
                 ) {
                     if (fieldValue.text.isEmpty()) {
                         Text(
-                            text = stringResource(R.string.quick_add_hint),
+                            text = stringResource(
+                                if (isHabitMode) R.string.habit_add_hint else R.string.quick_add_hint
+                            ),
                             style = MaterialTheme.typography.bodyLarge,
                             color = palette.textMuted,
                         )

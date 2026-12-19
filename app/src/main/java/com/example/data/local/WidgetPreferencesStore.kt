@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.CalendarMarkStyle
 import com.example.model.GlassThemePreset
 import com.example.model.StrikeoutStyle
 import com.example.model.WidgetCornerStyle
@@ -31,6 +32,9 @@ data class WidgetPreferences(
     val strikeoutVibrationEnabled: Boolean = true,
     val completionSoundEnabled: Boolean = true,
     val isLightMode: Boolean = false,
+    val calendarMarkStyle: CalendarMarkStyle = CalendarMarkStyle.GREEN_FILL,
+    val isHabitWidgetMinimized: Boolean = false,
+    val habitCelebrationEnabled: Boolean = true,
 )
 
 class WidgetPreferencesStore(private val context: Context) {
@@ -47,6 +51,9 @@ class WidgetPreferencesStore(private val context: Context) {
         val STRIKEOUT_VIBRATION_ENABLED = booleanPreferencesKey("strikeout_vibration_enabled")
         val COMPLETION_SOUND_ENABLED = booleanPreferencesKey("completion_sound_enabled")
         val IS_LIGHT_MODE = booleanPreferencesKey("is_light_mode")
+        val CALENDAR_MARK_STYLE_ID = stringPreferencesKey("habit_calendar_mark_style_id")
+        val HABIT_WIDGET_MINIMIZED = booleanPreferencesKey("is_habit_widget_minimized")
+        val HABIT_CELEBRATION_ENABLED = booleanPreferencesKey("habit_completion_celebration_enabled")
     }
 
     val preferencesFlow: Flow<WidgetPreferences> = context.glassNoteDataStore.data.map { prefs ->
@@ -63,6 +70,9 @@ class WidgetPreferencesStore(private val context: Context) {
             strikeoutVibrationEnabled = prefs[Keys.STRIKEOUT_VIBRATION_ENABLED] ?: true,
             completionSoundEnabled = prefs[Keys.COMPLETION_SOUND_ENABLED] ?: true,
             isLightMode = prefs[Keys.IS_LIGHT_MODE] ?: false,
+            calendarMarkStyle = CalendarMarkStyle.fromId(prefs[Keys.CALENDAR_MARK_STYLE_ID]),
+            isHabitWidgetMinimized = prefs[Keys.HABIT_WIDGET_MINIMIZED] ?: false,
+            habitCelebrationEnabled = prefs[Keys.HABIT_CELEBRATION_ENABLED] ?: true,
         )
     }
 
@@ -136,6 +146,28 @@ class WidgetPreferencesStore(private val context: Context) {
     suspend fun setLightMode(isLight: Boolean) {
         context.glassNoteDataStore.edit { prefs ->
             prefs[Keys.IS_LIGHT_MODE] = isLight
+        }
+    }
+
+    suspend fun setCalendarMarkStyle(style: CalendarMarkStyle) {
+        context.glassNoteDataStore.edit { prefs ->
+            prefs[Keys.CALENDAR_MARK_STYLE_ID] = style.id
+        }
+    }
+
+    suspend fun toggleHabitWidgetMinimized(): Boolean {
+        var newValue = false
+        context.glassNoteDataStore.edit { prefs ->
+            val current = prefs[Keys.HABIT_WIDGET_MINIMIZED] ?: false
+            newValue = !current
+            prefs[Keys.HABIT_WIDGET_MINIMIZED] = newValue
+        }
+        return newValue
+    }
+
+    suspend fun setHabitCelebrationEnabled(enabled: Boolean) {
+        context.glassNoteDataStore.edit { prefs ->
+            prefs[Keys.HABIT_CELEBRATION_ENABLED] = enabled
         }
     }
 }

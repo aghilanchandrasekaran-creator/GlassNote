@@ -66,6 +66,8 @@ data class CelebrationEvent(
     val taskTitle: String,
     val tag: TaskTag,
     val remainingActiveCount: Int,
+    val isHabit: Boolean = false,
+    val streakDays: Int = 0,
 )
 
 data class MotivationalWinCopy(
@@ -77,6 +79,38 @@ data class MotivationalWinCopy(
 fun buildMotivationalWinCopy(event: CelebrationEvent): MotivationalWinCopy {
     val cleanTitle = event.taskTitle.trim().let {
         if (it.length > 28) "${it.take(27).trimEnd()}…" else it
+    }
+    if (event.isHabit) {
+        val streakText = if (event.streakDays > 0) "${event.streakDays}-day streak" else "today's win"
+        val seed = kotlin.math.abs(event.eventId xor cleanTitle.hashCode().toLong())
+        if (event.remainingActiveCount <= 0) {
+            val headlines = listOf(
+                "All Habits Crushed Today!",
+                "Daily Sweep Complete!",
+                "Unstoppable Momentum!",
+            )
+            return MotivationalWinCopy(
+                headline = headlines[(seed % headlines.size).toInt()],
+                message = "You finished \"$cleanTitle\" — $streakText locked in! See you tomorrow.",
+                allClear = true,
+            )
+        }
+        val headlines = listOf(
+            if (event.streakDays >= 2) "Day ${event.streakDays} Streak — Yes!" else "Habit Locked In!",
+            "Keep the Flame Alive!",
+            "Showing Up Pays Off!",
+            "Boom! Habit Complete!",
+        )
+        val encouragements = listOf(
+            "\"$cleanTitle\" done for today • $streakText • ${event.remainingActiveCount} left.",
+            "Way to stay consistent on \"$cleanTitle\" — $streakText! (${event.remainingActiveCount} left)",
+            "Cheers to you! \"$cleanTitle\" checked off • ${event.remainingActiveCount} more today.",
+        )
+        return MotivationalWinCopy(
+            headline = headlines[(seed % headlines.size).toInt()],
+            message = encouragements[((seed / 3) % encouragements.size).toInt()],
+            allClear = false,
+        )
     }
     if (event.remainingActiveCount <= 0) {
         val headlines = listOf(
@@ -130,13 +164,14 @@ fun CelebrationHostOverlay(
         val palette = MaterialTheme.glass
         val accent = theme.accentColor(palette.isLight)
         if (event != null) {
+            val habitGreen = if (palette.isLight) Color(0xFF16A34A) else Color(0xFF4ADE80)
             ConfettiBurstCanvas(
                 eventId = event.eventId,
-                primaryAccent = accent,
-                secondaryAccent = if (event.tag != TaskTag.NONE) {
-                    event.tag.displayColor(palette.isLight)
-                } else {
-                    theme.borderColor(palette.isLight)
+                primaryAccent = if (event.isHabit) habitGreen else accent,
+                secondaryAccent = when {
+                    event.isHabit -> accent
+                    event.tag != TaskTag.NONE -> event.tag.displayColor(palette.isLight)
+                    else -> theme.borderColor(palette.isLight)
                 },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -185,10 +220,11 @@ fun MotivationalWinBanner(
     val palette = MaterialTheme.glass
     val copy = remember(event.eventId) { buildMotivationalWinCopy(event) }
     val themeAccent = theme.accentColor(palette.isLight)
-    val highlightColor = if (event.tag != TaskTag.NONE) {
-        event.tag.displayColor(palette.isLight)
-    } else {
-        themeAccent
+    val habitGreen = if (palette.isLight) Color(0xFF16A34A) else Color(0xFF4ADE80)
+    val highlightColor = when {
+        event.isHabit -> habitGreen
+        event.tag != TaskTag.NONE -> event.tag.displayColor(palette.isLight)
+        else -> themeAccent
     }
     val cardShape = remember { RoundedCornerShape(20.dp) }
 
@@ -223,7 +259,11 @@ fun MotivationalWinBanner(
         ) {
             Icon(
                 painter = painterResource(
-                    if (copy.allClear) R.drawable.ic_ui_emoji_events else R.drawable.ic_ui_auto_awesome
+                    when {
+                        copy.allClear -> R.drawable.ic_ui_emoji_events
+                        event.isHabit -> R.drawable.ic_ui_flame
+                        else -> R.drawable.ic_ui_auto_awesome
+                    }
                 ),
                 contentDescription = null,
                 tint = highlightColor,

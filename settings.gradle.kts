@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "GlassNote"
+rootProject.name = "GlassSpace"
 
 include(":app")

@@ -68,8 +68,12 @@ class GlassNoteWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val repository = TaskRepository.getInstance(context)
-        val initialTasks = withContext(Dispatchers.IO) { repository.getAllTasksOnce() }
-        val initialPrefs = withContext(Dispatchers.IO) { repository.getPreferencesOnce() }
+        val initialTasks = withContext(Dispatchers.IO) {
+            runCatching { repository.getAllTasksOnce() }.getOrDefault(emptyList())
+        }
+        val initialPrefs = withContext(Dispatchers.IO) {
+            runCatching { repository.getPreferencesOnce() }.getOrDefault(WidgetPreferences())
+        }
 
         provideContent {
             val widgetPrefs = currentState<Preferences>()
@@ -498,7 +502,7 @@ private fun ExpandedGlassWidgetCard(
                 ) {
                     Image(
                         provider = ImageProvider(R.drawable.ic_widget_open_app),
-                        contentDescription = "Open GlassNote",
+                        contentDescription = "Open Tasks",
                         modifier = GlanceModifier.size(15.dp),
                         colorFilter = ColorFilter.tint(mutedText),
                     )

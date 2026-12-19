@@ -191,7 +191,6 @@ fun HomeScreen(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .graphicsLayer { alpha = chromeAlpha }
-                    .navigationBarsPadding()
                     .padding(bottom = 84.dp),
             )
         },
@@ -246,7 +245,7 @@ fun HomeScreen(
                             .padding(end = 12.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.app_name),
+                            text = stringResource(R.string.nav_tasks),
                             style = MaterialTheme.typography.headlineMedium,
                             color = palette.textPrimary,
                             maxLines = 1,
@@ -254,10 +253,10 @@ fun HomeScreen(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = if (uiState.activeCount == 0) {
-                                "ALL TASKS COMPLETE"
-                            } else {
-                                "${uiState.activeCount} ACTIVE NOTES"
+                            text = when (uiState.activeCount) {
+                                0 -> "ALL TASKS COMPLETE"
+                                1 -> "1 ACTIVE TASK"
+                                else -> "${uiState.activeCount} ACTIVE TASKS"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = animatedAccent,
@@ -285,7 +284,7 @@ fun HomeScreen(
                                     },
                                 )
                             }
-                            .padding(horizontal = 16.dp)
+                            .padding(horizontal = 14.dp)
                             .testTag("pin_widget_button"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -293,14 +292,15 @@ fun HomeScreen(
                             painter = painterResource(R.drawable.ic_ui_widgets),
                             contentDescription = stringResource(R.string.action_pin_widget),
                             tint = animatedAccent,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(17.dp),
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.action_pin_widget),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.textPrimary,
                             maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
@@ -353,7 +353,7 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Show completed in widget",
+                                    text = "Show completed",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = palette.textSecondary,
                                     maxLines = 1,
@@ -498,7 +498,7 @@ fun HomeScreen(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Jot a note below or pin GlassNote to your home screen for instant check-offs.",
+                                    text = "Add a task below or pin the Tasks widget to your home screen for instant check-offs.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = palette.textSecondary,
                                 )
@@ -580,9 +580,8 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .graphicsLayer { alpha = chromeAlpha }
                         .background(palette.canvasBackground)
-                        .navigationBarsPadding()
                         .imePadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
                 ) {
                     FloatingQuickAddDock(
                         text = draftTask,
@@ -674,14 +673,14 @@ private fun requestPinWidget(
             LauncherIconManager.suppressNextBackgroundSwitch()
             val accepted = appWidgetManager.requestPinAppWidget(provider, null, null)
             if (accepted) {
-                onFeedback("Follow your launcher prompt to place GlassNote on your home screen.")
+                onFeedback("Follow your launcher prompt to place the Tasks widget on your home screen.")
             } else {
-                onFeedback("Long-press your home screen and choose Widgets → GlassNote.")
+                onFeedback("Long-press your home screen and choose Widgets → Tasks.")
             }
         } else {
-            onFeedback("Long-press your home screen and choose Widgets → GlassNote.")
+            onFeedback("Long-press your home screen and choose Widgets → Tasks.")
         }
     } else {
-        onFeedback("Long-press your home screen and choose Widgets → GlassNote.")
+        onFeedback("Long-press your home screen and choose Widgets → Tasks.")
     }
 }

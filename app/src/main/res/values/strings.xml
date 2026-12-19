@@ -1,7 +1,8 @@
 <resources>
-    <string name="app_name">GlassNote</string>
-    <string name="widget_description">Minimal dark-glass to-do widget with sticky-note accents, direct check-off, and collapse toggle.</string>
-    <string name="quick_add_hint">What needs to be done?</string>
+    <string name="app_name">GlassSpace</string>
+    <string name="widget_tasks_label">Tasks</string>
+    <string name="widget_description">Minimal glass to-do widget with quick check-off and collapse toggle.</string>
+    <string name="quick_add_hint">Add a task…</string>
     <string name="action_add">Add Task</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
@@ -18,6 +19,8 @@
     <string name="customize_strikeout_style">Strikeout Style</string>
     <string name="customize_celebration_title">Completion Celebration</string>
     <string name="customize_celebration_subtitle">Confetti burst and motivational win message</string>
+    <string name="customize_habit_celebration_title">Habit Confetti &amp; Cheer</string>
+    <string name="customize_habit_celebration_subtitle">Confetti burst and streak cheer on habit check-off</string>
     <string name="customize_vibration_title">Strikeout Vibration</string>
     <string name="customize_vibration_subtitle">Tactile pulse across your screen when checking off</string>
     <string name="customize_sound_title">Completion Sound</string>
@@ -28,4 +31,15 @@
     <string name="customize_mode_light">Light</string>
     <string name="cd_dismiss_celebration">Dismiss celebration</string>
     <string name="transparency_peek_badge">HOME SCREEN PREVIEW</string>
+    <string name="nav_tasks">Tasks</string>
+    <string name="nav_habits">Habits</string>
+    <string name="habit_widget_name">Habits</string>
+    <string name="habit_widget_description">Minimal daily habit tracker widget with one-tap check-off circles and live streaks.</string>
+    <string name="habit_add_hint">Add a habit…</string>
+    <string name="customize_calendar_style">Calendar Day Style</string>
+    <string name="cd_prev_month">Previous month</string>
+    <string name="cd_next_month">Next month</string>
+    <string name="cd_add_habit">Add new habit</string>
+    <string name="cd_edit_habit">Edit habit</string>
+    <string name="cd_delete_habit">Delete habit</string>
 </resources>
